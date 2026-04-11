@@ -120,9 +120,11 @@ pub struct CreatePod<'info> {
     )]
     pub member_account: Account<'info, MemberAccount>,
 
-    /// Protocol treasury wallet to receive the protocol fee.
-    /// CHECK: This is a treasury wallet. Validated by the protocol operator.
-    #[account(mut)]
+    /// CHECK: Protocol treasury wallet. Verified against PROTOCOL_TREASURY_PUBKEY in constants.
+    #[account(
+        mut,
+        constraint = protocol_treasury.key().to_string() == PROTOCOL_TREASURY_PUBKEY @ RoscaError::UnauthorizedSigner
+    )]
     pub protocol_treasury: UncheckedAccount<'info>,
 
     pub system_program: Program<'info, System>,

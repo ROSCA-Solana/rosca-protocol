@@ -39,7 +39,7 @@ pub fn handler(ctx: Context<JoinPod>, preferred_slot: Option<u8>) -> Result<()> 
             .creator_approval
             .as_ref()
             .ok_or(RoscaError::NotPodCreator)?;
-        require!(creator_account.is_signer, RoscaError::NotPodCreator);
+        // Signer type guarantees is_signer == true
         require!(
             creator_account.key() == pod.creator,
             RoscaError::NotPodCreator
@@ -118,15 +118,15 @@ pub struct JoinPod<'info> {
     )]
     pub member_account: Account<'info, MemberAccount>,
 
-    /// Protocol treasury wallet to receive the protocol fee.
-    /// CHECK: Treasury wallet, validated by protocol operator.
-    #[account(mut)]
+    /// CHECK: Protocol treasury wallet. Verified against PROTOCOL_TREASURY_PUBKEY in constants.
+    #[account(
+        mut,
+        constraint = protocol_treasury.key().to_string() == PROTOCOL_TREASURY_PUBKEY @ RoscaError::UnauthorizedSigner
+    )]
     pub protocol_treasury: UncheckedAccount<'info>,
 
-    /// For private pods: the creator must co-sign.
-    /// For public pods: this can be omitted (pass None).
-    /// CHECK: Validated manually in handler against pod.creator.
-    pub creator_approval: Option<UncheckedAccount<'info>>,
+    /// The creator must co-sign for private pods. Pass None for public pods.
+    pub creator_approval: Option<Signer<'info>>,
 
     pub system_program: Program<'info, System>,
 }

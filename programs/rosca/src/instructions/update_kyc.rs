@@ -1,5 +1,7 @@
 use anchor_lang::prelude::*;
 use crate::state::MemberAccount;
+use crate::constants::BACKEND_AUTHORITY_PUBKEY;
+use crate::errors::RoscaError;
 
 /// Updates a member's KYC verification status.
 ///
@@ -26,9 +28,9 @@ pub fn handler(
 #[derive(Accounts)]
 pub struct UpdateKyc<'info> {
     /// The backend authority signer.
-    /// TODO: Before deployment, add a constraint to validate this against
-    /// your actual backend signer pubkey:
-    /// `constraint = backend_authority.key() == BACKEND_PUBKEY @ RoscaError::UnauthorizedSigner`
+    #[account(
+        constraint = backend_authority.key().to_string() == BACKEND_AUTHORITY_PUBKEY @ RoscaError::UnauthorizedSigner
+    )]
     pub backend_authority: Signer<'info>,
 
     /// The MemberAccount to update KYC status for.
