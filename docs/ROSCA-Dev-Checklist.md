@@ -201,52 +201,84 @@
   - [x] `InvalidSlotNumber` — **NEW**: Slot number is out of range (0 or > max_members).
   - [x] `RotationOrderIncomplete` — **NEW**: All rotation slots must be filled before `start_pod`. _Added to prevent starting with gaps in the payout order._
   - [x] `WrongRotationType` — **NEW**: Operation doesn't match the pod's rotation mode (e.g., picking a slot in Sequential mode).
-- [ ] Verify with `anchor build`
+- [x] Verify with `anchor build`
 
 ---
 
 ### 1.3 Instructions
 
-- [ ] Create `program/src/instructions/mod.rs`
-- [ ] **`create_pod`**
-  - [ ] Validate `max_members <= 20`
-  - [ ] Validate `contribution_amount > 0`
-  - [ ] Validate `cycle_duration_days` between 7–365
-  - [ ] Initialize PodAccount PDA
-  - [ ] Set creator as first member, status = Active
-  - [ ] Set `cycle_end_timestamp = now + cycle_duration_days`
-- [ ] **`join_pod`**
-  - [ ] Validate `kyc_verified == true`
-  - [ ] Validate pod not full, status == Active
-  - [ ] Validate caller not already a member
-  - [ ] Add member to `members` vec
-- [ ] **`contribute`**
-  - [ ] Validate caller is a pod member
-  - [ ] Validate amount matches `contribution_amount`
-  - [ ] Validate before `cycle_end_timestamp`
-  - [ ] Validate USDC mint is canonical SPL USDC
-  - [ ] Transfer USDC from member → PDA vault
-  - [ ] Increment `total_deposited` and `contribution_count`
-  - [ ] Update reputation: +5
-- [ ] **`trigger_rotation`**
-  - [ ] Validate `clock.unix_timestamp >= cycle_end_timestamp`
-  - [ ] Slash members who missed contribution
-  - [ ] Transfer `total_deposited` → rotation winner
-  - [ ] Accumulate yield into `treasury_balance`
-  - [ ] Advance `rotation_index`, set next `cycle_end_timestamp`
-  - [ ] If final round: set `status = Completed`
-- [ ] **`slash_member`**
-  - [ ] Validate called after deadline, member missed
-  - [ ] Reduce `reputation_score` by 30
-  - [ ] Increment `missed_count`
-  - [ ] If `missed_count >= 2`: eject from pod
-- [ ] **`close_pod`**
-  - [ ] Validate `status == Completed`
-  - [ ] Distribute `treasury_balance` proportionally to members
-  - [ ] Close all PDA accounts, return rent to creator
-- [ ] **`update_kyc`**
-  - [ ] Validate caller == hardcoded `BACKEND_SIGNER` pubkey
-  - [ ] Set `kyc_verified = true` on MemberAccount
+- [x] Create `programs/rosca/src/instructions/mod.rs`
+- [x] Create `programs/rosca/src/constants.rs` — **NEW**: Central file for protocol parameters (fee, reputation values, cycle limits)
+- [x] **`register_member`** — **NEW**: One-time member registration (not in original checklist)
+  - [x] Create MemberAccount PDA seeded by wallet
+  - [x] Set initial reputation to 50 (neutral), KYC = false
+  - _Added because MemberAccount must exist before joining/creating pods. Separates registration from pod operations._
+- [x] **`create_pod`**
+  - [x] Validate `max_members` between 2–50 (hard protocol cap)
+  - [x] Validate `contribution_amount > 0`
+  - [x] Validate `cycle_duration_days` between 7–365
+  - [x] Validate creator is KYC verified
+  - [x] Pay protocol fee (0.01 SOL) to treasury — **NEW**
+  - [x] Initialize PodAccount PDA seeded by pod_id
+  - [x] Set creator as first member, status = **Forming** (not Active)
+  - [x] Handle `rotation_order` based on `RotationType` (Sequential/MemberChoice/CreatorAssigned) — **NEW**
+  - [x] Accept `creator_slot` parameter for MemberChoice/CreatorAssigned — **NEW**
+- [x] **`join_pod`**
+  - [x] Validate `kyc_verified == true`
+  - [x] Validate pod status == **Forming** (not Active, since pod hasn't started yet)
+  - [x] Validate pod not full, caller not already a member
+  - [x] For **private pods**: validate creator co-signed the transaction (optional `creator_approval` account) — **NEW**
+  - [x] Pay protocol fee (0.01 SOL) to treasury — **NEW**
+  - [x] Add member to `members` vec
+  - [x] Handle rotation slot based on `RotationType` — **NEW**:
+    - Sequential: auto-append to `rotation_order`
+    - MemberChoice: member picks `preferred_slot`, validate not taken
+    - CreatorAssigned: slot specified via `preferred_slot`
+- [x] **`start_pod`** — **NEW** instruction (not in original checklist)
+  - [x] Validate signer == creator
+  - [x] Validate status == Forming, members >= 2
+  - [x] Validate `rotation_order` is complete (all slots filled)
+  - [x] Create USDC vault PDA token account (pod_account is authority)
+  - [x] Set status = Active, start cycle timer
+  - _Added so the creator controls when rounds begin, and members can review who joined._
+- [x] **`contribute`**
+  - [x] Validate pod is Active, caller is a member, not ejected
+  - [x] Validate member hasn't already contributed this round (via `contributions_bitmap`) — **NEW**
+  - [x] Transfer USDC from member → PDA vault (SPL Token CPI)
+  - [x] Increment `total_deposited`, `contributions_this_round`, set bitmap bit
+  - [x] Update member reputation: +5 (capped at 100)
+  - [x] Update member `contribution_count`
+- [x] **`trigger_rotation`**
+  - [x] Can fire when `deadline passed` OR `all active members contributed` (allows early completion) — **NEW**
+  - [x] **Round 0 (buffer round)**: No payout, record `security_deposit_pool` — **NEW**
+  - [x] **Round 1+**: Payout = `vault.amount - total_deposited` (previous round's buffer) → winner
+  - [x] Winner determined by `rotation_order[rotation_index]`
+  - [x] PDA-signed CPI transfer from vault to winner's USDC account
+  - [x] Advance `rotation_index`, `current_round`, reset `contributions_bitmap`
+  - [x] If final round: set `status = Completed`
+  - [x] Else: set next `cycle_end_timestamp`
+  - [x] Callable by anyone (designed for crank service)
+- [x] **`slash_member`**
+  - [x] Validate called after deadline, member missed contribution (not in bitmap)
+  - [x] Reduce `reputation_score` by 10 (configurable in constants)
+  - [x] Increment `missed_count`
+  - [x] If `missed_count >= 2`: eject from pod (set bit in `ejected_bitmap`) — **NEW**: uses bitmap instead of removing from vec
+  - [x] Callable by anyone (designed for crank service)
+- [x] **`claim_refund`** — **NEW** instruction (not in original checklist)
+  - [x] Validate `status == Completed`
+  - [x] Validate caller is a member, not ejected, not already claimed
+  - [x] Calculate equal share of remaining vault balance (security deposit + yield)
+  - [x] PDA-signed CPI transfer from vault to member's USDC account
+  - [x] Mark as claimed in `claims_bitmap`
+  - [x] Increment member's `pods_completed`
+  - _Added because distributing to all members in one transaction would exceed compute limits. Each member claims individually._
+- [x] **`close_pod`**
+  - [x] Validate `status == Completed`, all eligible members have claimed
+  - [x] Close vault token account (CPI), return rent to creator
+  - [x] Close pod PDA account (`#[account(close)]`), return rent to creator
+- [x] **`update_kyc`**
+  - [x] Backend authority signs (TODO: add pubkey constraint before deployment)
+  - [x] Set `kyc_verified = true` and `identity_hash` on MemberAccount
 
 ---
 

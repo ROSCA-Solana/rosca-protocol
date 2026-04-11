@@ -3,24 +3,28 @@ use anchor_lang::prelude::*;
 /// The on-chain account that stores profile and reputation data for a ROSCA member.
 ///
 /// Each member has one MemberAccount created as a PDA seeded by their wallet address.
-/// This account tracks KYC status, reputation scoring, and participation history.
+/// This account tracks KYC status, reputation scoring, and participation history
+/// across ALL pods the member participates in.
 #[account]
 pub struct MemberAccount {
+    /// PDA bump seed, stored for convenience.
+    pub bump: u8,
+
     /// The member's wallet public key.
     pub wallet: Pubkey,
 
     /// Whether this member has passed KYC verification.
-    /// Set to `true` by the backend signer via the `update_kyc` instruction.
     pub kyc_verified: bool,
 
-    /// Reputation score (0–100). Increases with on-time contributions,
-    /// decreases with missed contributions.
+    /// Reputation score (0–100). Starts at 50 (neutral).
+    /// +5 for each on-time contribution, -30 for each miss.
     pub reputation_score: u8,
 
     /// Total number of successful contributions made across all pods.
     pub contribution_count: u32,
 
-    /// Number of missed contributions. If >= 2 in a single pod, the member is ejected.
+    /// Number of missed contributions across all pods.
+    /// If >= 2 in a single pod, the member is ejected from that pod.
     pub missed_count: u8,
 
     /// Number of pods this member has fully completed.
@@ -36,18 +40,8 @@ pub struct MemberAccount {
 
 impl MemberAccount {
     /// Calculates the space needed for a MemberAccount on-chain.
-    ///
-    /// Layout:
-    /// - discriminator: 8
-    /// - wallet (Pubkey): 32
-    /// - kyc_verified (bool): 1
-    /// - reputation_score (u8): 1
-    /// - contribution_count (u32): 4
-    /// - missed_count (u8): 1
-    /// - pods_completed (u16): 2
-    /// - identity_hash ([u8; 32]): 32
-    /// - created_at (i64): 8
     pub const SPACE: usize = 8  // discriminator
+        + 1                      // bump
         + 32                     // wallet
         + 1                      // kyc_verified
         + 1                      // reputation_score
