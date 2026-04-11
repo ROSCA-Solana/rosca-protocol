@@ -15,6 +15,9 @@ import {
 } from "@solana/spl-token";
 import { expect } from "chai";
 
+import * as fs from "fs";
+import * as path from "path";
+
 describe("rosca", () => {
   const provider = anchor.AnchorProvider.env();
   anchor.setProvider(provider);
@@ -27,11 +30,10 @@ describe("rosca", () => {
     "FeeN33wmSuNCZAtMrHce9Hx3qdbQQDop5WMPZhreyr4S",
   );
 
-  // Deterministic backend authority keypair (seed [1..32])
-  // Pubkey: 9C6hybhQ6Aycep9jaUnP6uL9ZYvDjUp1aSkFWPUFJtpj
-  const backendSeed = new Uint8Array(32);
-  for (let i = 0; i < 32; i++) backendSeed[i] = i + 1;
-  const BACKEND_AUTHORITY = Keypair.fromSeed(backendSeed);
+  // Load the backend authority keypair from the generated key file
+  const backendKeyPath = path.resolve(__dirname, "../keys/backend-authority.json");
+  const backendKeyData = JSON.parse(fs.readFileSync(backendKeyPath, "utf-8"));
+  const BACKEND_AUTHORITY = Keypair.fromSecretKey(Uint8Array.from(backendKeyData));
 
   const creator = Keypair.generate();
   const member2 = Keypair.generate();

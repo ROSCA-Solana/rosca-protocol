@@ -53,6 +53,13 @@ target/
 test-ledger/
 deploy/
 
+# Production keypairs — NEVER commit these
+keys/
+
+# Crank service
+crank/node_modules/
+crank/dist/
+
 # Misc
 .turbo/
 tmp/

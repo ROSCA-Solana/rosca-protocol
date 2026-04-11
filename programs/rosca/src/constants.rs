@@ -30,6 +30,6 @@ pub const SECONDS_PER_DAY: i64 = 86_400;
 pub const PROTOCOL_TREASURY_PUBKEY: &str = "FeeN33wmSuNCZAtMrHce9Hx3qdbQQDop5WMPZhreyr4S";
 
 /// The authorized backend authority for KYC updates.
-/// TODO: Replace with your actual backend signer before production.
-/// Test key derived from seed [1,2,3,...,32] via Keypair.fromSeed().
-pub const BACKEND_AUTHORITY_PUBKEY: &str = "9C6hybhQ6Aycep9jaUnP6uL9ZYvDjUp1aSkFWPUFJtpj";
+/// Generated via: bash scripts/generate-keypair.sh backend-authority
+/// Secret key stored in: keys/backend-authority.json (NEVER commit)
+pub const BACKEND_AUTHORITY_PUBKEY: &str = "AHkvduC5nxGmpEBpQVGEHjsJ3GiVhnfrDGjBinfWicxb";

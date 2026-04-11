@@ -1,0 +1,20 @@
+{
+  "name": "rosca-crank",
+  "version": "0.1.0",
+  "description": "ROSCA Protocol Crank Service — automatic rotation and slashing",
+  "main": "crank.ts",
+  "scripts": {
+    "start": "ts-node crank.ts",
+    "start:devnet": "SOLANA_CLUSTER=devnet ts-node crank.ts"
+  },
+  "dependencies": {
+    "@coral-xyz/anchor": "^0.32.1",
+    "@solana/web3.js": "^1.98.4",
+    "@solana/spl-token": "^0.4.14"
+  },
+  "devDependencies": {
+    "typescript": "^5.8.3",
+    "ts-node": "^10.9.2",
+    "@types/node": "^22.15.3"
+  }
+}
