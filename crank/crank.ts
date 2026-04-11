@@ -13,6 +13,7 @@
  *   npm start
  */
 
+import "dotenv/config";
 import * as anchor from "@coral-xyz/anchor";
 import { Program, AnchorProvider, Wallet } from "@coral-xyz/anchor";
 import {
@@ -39,7 +40,7 @@ const KEYPAIR_PATH =
   process.env.CRANK_KEYPAIR_PATH || "../keys/crank-signer.json";
 const POLL_INTERVAL = parseInt(process.env.POLL_INTERVAL_MS || "60000", 10);
 const PROGRAM_ID = new PublicKey(
-  process.env.PROGRAM_ID || "55ZThDTtNxfZhGVTgfxm6jdR2VhPzRnUf6Rhj7q7qbaM",
+  process.env.PROGRAM_ID || "2LD3NvMtTp8ccsqFTJvFcWRaqBLhAaFwB5nKwTezY9Yc",
 );
 
 // ---------------------------------------------------------------------------
@@ -92,7 +93,7 @@ async function runCrankCycle(
   log("INFO", "Fetching all pod accounts...");
   let allPods: any[];
   try {
-    allPods = await program.account.podAccount.all();
+    allPods = await (program.account as any).podAccount.all();
   } catch (err: any) {
     log("ERROR", "Failed to fetch pod accounts", { error: err.message });
     return;
@@ -146,94 +147,96 @@ async function runCrankCycle(
           program.programId,
         )[0];
 
-        try {
-          const tx = await program.methods
-            .slashMember()
-            .accounts({
-              caller: crankKeypair.publicKey,
-              podAccount: podPda,
-              memberAccount: memberPda,
-            })
-            .signers([crankKeypair])
-            .rpc();
-
-          log("INFO", `Slashed member ${memberWallet.toBase58()}`, {
-            pod: podId.toBase58(),
-            tx,
-          });
-        } catch (err: any) {
-          log("WARN", `Failed to slash member ${memberWallet.toBase58()}`, {
-            pod: podId.toBase58(),
-            error: err.message,
-          });
-        }
-      }
-    }
-
-    // --- 3b. Trigger Rotation ---
-    // Determine the winner's USDC ATA for the payout
-    const rotationOrder = pod.rotationOrder as PublicKey[];
-    const rotationIndex = pod.rotationIndex as number;
-
-    // For Round 0 (security deposit), no real payout happens,
-    // but the instruction still requires a valid token account.
-    // Use the first member's ATA as a placeholder.
-    let winnerWallet: PublicKey;
-    if (pod.currentRound === 0) {
-      winnerWallet = members[0]; // placeholder — won't receive funds
-    } else {
-      winnerWallet = rotationOrder[rotationIndex];
-    }
-
-    // Derive the vault PDA
-    const vaultPda = PublicKey.findProgramAddressSync(
-      [Buffer.from("vault"), podPda.toBuffer()],
-      program.programId,
-    )[0];
-
-    // Look up the USDC mint from the vault account
-    let usdcMint: PublicKey;
+    const prog = program as any;
     try {
-      const vaultInfo = await connection.getAccountInfo(vaultPda);
-      if (!vaultInfo) {
-        log("ERROR", `Vault account not found for pod ${podId.toBase58()}`);
-        continue;
-      }
-      // The mint is at bytes 0-32 of a Token Account's data
-      usdcMint = new PublicKey(vaultInfo.data.slice(0, 32));
-    } catch (err: any) {
-      log("ERROR", `Failed to read vault for pod ${podId.toBase58()}`, {
-        error: err.message,
-      });
-      continue;
-    }
-
-    // Derive the winner's Associated Token Account
-    const winnerAta = await getAssociatedTokenAddress(usdcMint, winnerWallet);
-
-    try {
-      const tx = await program.methods
-        .triggerRotation()
+      const tx = await prog.methods
+        .slashMember()
         .accounts({
           caller: crankKeypair.publicKey,
           podAccount: podPda,
-          vault: vaultPda,
-          winnerUsdcAccount: winnerAta,
-          tokenProgram: TOKEN_PROGRAM_ID,
+          memberAccount: memberPda,
         })
         .signers([crankKeypair])
         .rpc();
 
-      log("INFO", `Rotation triggered for pod ${podId.toBase58()}`, {
-        round: pod.currentRound,
-        winner: winnerWallet.toBase58(),
+      log("INFO", `Slashed member ${memberWallet.toBase58()}`, {
+        pod: podId.toBase58(),
         tx,
       });
     } catch (err: any) {
-      log("WARN", `Failed to trigger rotation for pod ${podId.toBase58()}`, {
+      log("WARN", `Failed to slash member ${memberWallet.toBase58()}`, {
+        pod: podId.toBase58(),
         error: err.message,
       });
     }
+  }
+}
+
+// --- 3b. Trigger Rotation ---
+// Determine the winner's USDC ATA for the payout
+const rotationOrder = pod.rotationOrder as PublicKey[];
+const rotationIndex = pod.rotationIndex as number;
+
+// For Round 0 (security deposit), no real payout happens,
+// but the instruction still requires a valid token account.
+// Use the first member's ATA as a placeholder.
+let winnerWallet: PublicKey;
+if (pod.currentRound === 0) {
+  winnerWallet = members[0]; // placeholder — won't receive funds
+} else {
+  winnerWallet = rotationOrder[rotationIndex];
+}
+
+// Derive the vault PDA
+const vaultPda = PublicKey.findProgramAddressSync(
+  [Buffer.from("vault"), podPda.toBuffer()],
+  program.programId,
+)[0];
+
+// Look up the USDC mint from the vault account
+let usdcMint: PublicKey;
+try {
+  const vaultInfo = await connection.getAccountInfo(vaultPda);
+  if (!vaultInfo) {
+    log("ERROR", `Vault account not found for pod ${podId.toBase58()}`);
+    continue;
+  }
+  // The mint is at bytes 0-32 of a Token Account's data
+  usdcMint = new PublicKey(vaultInfo.data.slice(0, 32));
+} catch (err: any) {
+  log("ERROR", `Failed to read vault for pod ${podId.toBase58()}`, {
+    error: err.message,
+  });
+  continue;
+}
+
+// Derive the winner's Associated Token Account
+const winnerAta = await getAssociatedTokenAddress(usdcMint, winnerWallet);
+
+const prog = program as any;
+try {
+  const tx = await prog.methods
+    .triggerRotation()
+    .accounts({
+      caller: crankKeypair.publicKey,
+      podAccount: podPda,
+      vault: vaultPda,
+      winnerUsdcAccount: winnerAta,
+      tokenProgram: TOKEN_PROGRAM_ID,
+    })
+    .signers([crankKeypair])
+    .rpc();
+
+  log("INFO", `Rotation triggered for pod ${podId.toBase58()}`, {
+    round: pod.currentRound,
+    winner: winnerWallet.toBase58(),
+    tx,
+  });
+} catch (err: any) {
+  log("WARN", `Failed to trigger rotation for pod ${podId.toBase58()}`, {
+    error: err.message,
+  });
+}
   }
 }
 
