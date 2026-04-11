@@ -1303,7 +1303,7 @@ version = "0.1.0"
 dependencies = [
  "anchor-lang",
  "anchor-spl",
- "spl-token 4.0.2",
+ "spl-token 7.0.0",
 ]
 
 [[package]]
@@ -2544,9 +2544,9 @@ dependencies = [
 
 [[package]]
 name = "spl-token"
-version = "4.0.2"
+version = "7.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "5e9e171cbcb4b1f72f6d78ed1e975cb467f56825c27d09b8dd2608e4e7fc8b3b"
+checksum = "ed320a6c934128d4f7e54fe00e16b8aeaecf215799d060ae14f93378da6dc834"
 dependencies = [
  "arrayref",
  "bytemuck",

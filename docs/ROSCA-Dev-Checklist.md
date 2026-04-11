@@ -123,11 +123,11 @@
 
 ### 1.1 Repository Setup
 
-- [ ] Create monorepo root folder and initialize git
+- [x] Create monorepo root folder and initialize git
   ```bash
   mkdir rosca-protocol && cd rosca-protocol && git init
   ```
-- [ ] Create folder structure
+- [x] Create folder structure
   ```
   rosca-protocol/
   ├── programs/     ← Anchor smart contract
@@ -136,65 +136,72 @@
   ├── shared/      ← shared TypeScript types + IDL
   └── README.md
   ```
-- [ ] Initialize Anchor inside `/programs`
-  ```bash
-  cd programs && anchor init rosca --no-git
-  ```
-- [ ] Add to `programs/Cargo.toml`:
-  ```toml
-  [dependencies]
-  anchor-lang = { version = "0.30.0", features = ["init-if-needed"] }
-  anchor-spl = { version = "0.30.0", features = ["token"] }
-  spl-token = { version = "4.0", features = ["no-entrypoint"] }
-  ```
-- [ ] Create root `.gitignore`:
-  ```
-  target/
-  node_modules/
-  .env
-  .env.local
-  *.key
-  test-ledger/
-  ```
+- [x] Initialize Anchor inside `/programs`
+- [x] Add dependencies to `programs/Cargo.toml` (anchor-lang 0.32.1, anchor-spl 0.32.1, spl-token ^7.0.0)
+- [x] Create root `.gitignore`
 - [ ] Push initial commit to GitHub
 
 ---
 
 ### 1.2 Account Structs
 
-- [ ] Create `program/src/state/mod.rs`
-- [ ] Create `program/src/state/pod.rs` — `PodAccount` struct with:
-  - [ ] `pod_id: Pubkey`
-  - [ ] `creator: Pubkey`
-  - [ ] `members: Vec<Pubkey>` (max 20)
-  - [ ] `contribution_amount: u64`
-  - [ ] `cycle_duration_days: u32`
-  - [ ] `current_round: u8`
-  - [ ] `rotation_index: u8`
-  - [ ] `cycle_end_timestamp: i64`
-  - [ ] `total_deposited: u64`
-  - [ ] `treasury_balance: u64`
-  - [ ] `status: PodStatus` enum (Active, Paused, Completed, Disputed)
-  - [ ] `max_members: u8`
-- [ ] Create `program/src/state/member.rs` — `MemberAccount` struct with:
-  - [ ] `wallet: Pubkey`
-  - [ ] `kyc_verified: bool`
-  - [ ] `reputation_score: u8`
-  - [ ] `contribution_count: u32`
-  - [ ] `missed_count: u8`
-  - [ ] `pods_completed: u16`
-  - [ ] `identity_hash: [u8; 32]`
-  - [ ] `created_at: i64`
-- [ ] Create `program/src/errors.rs` with custom errors:
-  - [ ] `NotKycVerified`
-  - [ ] `PodFull`
-  - [ ] `AlreadyMember`
-  - [ ] `InvalidContributionAmount`
-  - [ ] `CycleNotEnded`
-  - [ ] `WrongMint`
-  - [ ] `UnauthorizedSigner`
-  - [ ] `PodNotActive`
-  - [ ] `MissedContribution`
+- [x] Create `programs/src/state/mod.rs`
+- [x] Register `state` and `errors` modules in `programs/src/lib.rs`
+- [x] Create `programs/src/state/pod.rs` — `PodAccount` struct with:
+  - [x] `pod_id: Pubkey`
+  - [x] `creator: Pubkey`
+  - [x] `members: Vec<Pubkey>` (max 50 — hard protocol cap)
+  - [x] `contribution_amount: u64`
+  - [x] `cycle_duration_days: u32`
+  - [x] `current_round: u8`
+  - [x] `rotation_index: u8`
+  - [x] `cycle_end_timestamp: i64`
+  - [x] `total_deposited: u64`
+  - [x] `treasury_balance: u64`
+  - [x] `status: PodStatus` enum (**Forming**, Active, Paused, Completed, Disputed)
+  - [x] `max_members: u8`
+  - [x] `is_private: bool` — **NEW**: If true, only creator can add members (invite-only). If false, any KYC-verified user can join. _Added to prevent unauthorized strangers from joining a pod and stealing funds._
+  - [x] `yield_enabled: bool` — **NEW**: Creator opts in to DeFi yield at creation. If true, the security deposit buffer earns interest via Kamino Finance. _Added so pods can earn passive income on locked collateral._
+  - [x] `rotation_type: RotationType` — **NEW**: enum (Sequential, MemberChoice, CreatorAssigned). _Added so the creator can choose how payout order is decided — automatic join order, member picks their slot, or creator assigns slots._
+  - [x] `rotation_order: Vec<Pubkey>` — **NEW**: Payout order, separate from `members` (join order). `rotation_order[0]` gets the pot in Round 1, `rotation_order[1]` in Round 2, etc. _Added so slot selection is independent of when someone joined._
+  - [x] `security_deposit_pool: u64` — **NEW**: Tracks locked funds from Round 0 (buffer round). Distributed equally to all members when pod completes + yield if enabled. _Added for the buffer round security model — ensures every member has skin in the game at all times._
+  - [x] `yield_earned: u64` — **NEW**: Accumulated yield earned on the security deposit buffer. _Added to track DeFi earnings separately from the main treasury._
+  - [x] `contributions_this_round: u8` — **NEW**: Tracks how many members have contributed in the current round. Resets each round. _Added to know when all members have paid and the round can close._
+  - [x] Pre-calculated `SPACE` constant for Anchor account initialization
+- [x] Create `PodStatus` enum: Forming, Active, Paused, Completed, Disputed
+  - **NEW** `Forming` status: Pod is gathering members but hasn't started rounds yet. Creator must call `start_pod` to transition to Active. _Added so the creator controls when the clock starts ticking._
+- [x] Create `RotationType` enum: Sequential, MemberChoice, CreatorAssigned — **NEW**
+- [x] Create `programs/src/state/member.rs` — `MemberAccount` struct with:
+  - [x] `wallet: Pubkey`
+  - [x] `kyc_verified: bool`
+  - [x] `reputation_score: u8`
+  - [x] `contribution_count: u32`
+  - [x] `missed_count: u8`
+  - [x] `pods_completed: u16`
+  - [x] `identity_hash: [u8; 32]`
+  - [x] `created_at: i64`
+  - [x] Pre-calculated `SPACE` constant for Anchor account initialization
+- [x] Create `programs/src/errors.rs` with custom errors:
+  - [x] `NotKycVerified`
+  - [x] `PodFull`
+  - [x] `AlreadyMember`
+  - [x] `InvalidContributionAmount`
+  - [x] `CycleNotEnded`
+  - [x] `WrongMint`
+  - [x] `UnauthorizedSigner`
+  - [x] `PodNotActive`
+  - [x] `MissedContribution`
+  - [x] `NotPodCreator` — **NEW**: Only the creator can add members to a private pod or start the pod. _Added for creator-gated pod access control._
+  - [x] `InsufficientProtocolFee` — **NEW**: Every member (including creator) pays a one-time protocol fee when joining/creating a pod. _Added as the protocol's revenue model._
+  - [x] `PodNotForming` — **NEW**: Cannot join a pod after rounds have started. _Added to prevent late entries that could disrupt the rotation._
+  - [x] `SecurityDepositIncomplete` — **NEW**: Buffer round (Round 0) must complete before any payouts begin. _Added for the buffer round security model._
+  - [x] `YieldNotEnabled` — **NEW**: Guard for yield-related operations on non-yield pods.
+  - [x] `InsufficientMembers` — **NEW**: Pod needs at least 2 members to start.
+  - [x] `SlotAlreadyTaken` — **NEW**: Another member already claimed that rotation slot. _Added for MemberChoice rotation type._
+  - [x] `InvalidSlotNumber` — **NEW**: Slot number is out of range (0 or > max_members).
+  - [x] `RotationOrderIncomplete` — **NEW**: All rotation slots must be filled before `start_pod`. _Added to prevent starting with gaps in the payout order._
+  - [x] `WrongRotationType` — **NEW**: Operation doesn't match the pod's rotation mode (e.g., picking a slot in Sequential mode).
+- [ ] Verify with `anchor build`
 
 ---
 
