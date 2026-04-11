@@ -23,7 +23,7 @@ use instructions::claim_refund::handler as process_claim_refund;
 use instructions::close_pod::handler as process_close_pod;
 use instructions::update_kyc::handler as process_update_kyc;
 
-declare_id!("55ZThDTtNxfZhGVTgfxm6jdR2VhPzRnUf6Rhj7q7qbaM");
+declare_id!("2LD3NvMtTp8ccsqFTJvFcWRaqBLhAaFwB5nKwTezY9Yc");
 
 #[program]
 pub mod rosca {

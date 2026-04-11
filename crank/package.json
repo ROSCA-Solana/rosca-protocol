@@ -16,5 +16,13 @@
     "typescript": "^5.8.3",
     "ts-node": "^10.9.2",
     "@types/node": "^22.15.3"
+  },
+  "overrides": {
+    "@solana/buffer-layout-utils": {
+      "bigint-buffer": "npm:@gsknnft/bigint-buffer@^1.4.17"
+    },
+    "@solana/spl-token": {
+      "bigint-buffer": "npm:@gsknnft/bigint-buffer@^1.4.17"
+    }
   }
 }

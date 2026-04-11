@@ -6,10 +6,10 @@ resolution = true
 skip-lint = false
 
 [programs.localnet]
-rosca = "55ZThDTtNxfZhGVTgfxm6jdR2VhPzRnUf6Rhj7q7qbaM"
+rosca = "2LD3NvMtTp8ccsqFTJvFcWRaqBLhAaFwB5nKwTezY9Yc"
 
 [programs.devnet]
-rosca = "55ZThDTtNxfZhGVTgfxm6jdR2VhPzRnUf6Rhj7q7qbaM"
+rosca = "2LD3NvMtTp8ccsqFTJvFcWRaqBLhAaFwB5nKwTezY9Yc"
 
 [registry]
 url = "https://api.apr.dev"
