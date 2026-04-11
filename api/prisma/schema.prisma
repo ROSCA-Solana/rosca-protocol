@@ -1,0 +1,166 @@
+// =============================================================================
+// ROSCA Protocol — Database Schema (Enterprise)
+// =============================================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// =============================================================================
+// Member — wallet-based users
+// =============================================================================
+
+/// Off-chain member record for KYC tracking, suspension, and notification preferences.
+model Member {
+  id            String    @id @default(uuid())
+  wallet        String    @unique
+  kycStatus     String    @default("pending") // pending | processing | verified | rejected
+  kycSessionId  String?
+  kycJobId      String?
+  identityHash  String?   // hex-encoded SHA-256 of identity document
+  verifiedAt    DateTime?
+
+  // Suspension
+  isSuspended   Boolean   @default(false)
+  suspendedAt   DateTime?
+  suspendedBy   String?   // admin ID who suspended
+  suspendReason String?
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  notifications Notification[]
+
+  @@index([kycStatus])
+  @@index([isSuspended])
+}
+
+// =============================================================================
+// Admin Users — email/password authenticated platform staff
+// =============================================================================
+
+/// Admin/staff users with role-based access.
+/// Roles: super_admin | admin | moderator | support
+model AdminUser {
+  id           String    @id @default(uuid())
+  email        String    @unique
+  passwordHash String
+  name         String
+  role         String    @default("support") // super_admin | admin | moderator | support
+  isActive     Boolean   @default(true)
+  lastLoginAt  DateTime?
+  lastLoginIp  String?
+  createdBy    String?   // admin ID who created this user
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  auditLogs AuditLog[]
+
+  @@index([role])
+  @@index([isActive])
+}
+
+// =============================================================================
+// Audit Log — tracks all admin actions for compliance
+// =============================================================================
+
+/// Immutable audit trail for admin actions.
+model AuditLog {
+  id        String   @id @default(uuid())
+  adminId   String
+  action    String   // e.g. "user.suspend", "pod.freeze", "dispute.resolve"
+  resource  String   // e.g. "member:wallet123", "pod:podId456"
+  oldValue  Json?
+  newValue  Json?
+  ipAddress String?
+  userAgent String?
+  requestId String?
+  createdAt DateTime @default(now())
+
+  admin AdminUser @relation(fields: [adminId], references: [id])
+
+  @@index([adminId])
+  @@index([action])
+  @@index([resource])
+  @@index([createdAt])
+}
+
+// =============================================================================
+// Pod — off-chain metadata
+// =============================================================================
+
+/// Off-chain pod metadata for fast queries and display data.
+/// Financial data lives on-chain; this stores names, descriptions, and search indexes.
+model Pod {
+  id             String   @id @default(uuid())
+  podId          String   @unique    // on-chain pod_id pubkey (base58)
+  onchainAddress String   @unique    // PDA address (base58)
+  name           String?
+  description    String?
+  avatarUrl      String?
+  tags           String[] @default([])
+  inviteCode     String?  @unique
+  creatorWallet  String
+  status         String   @default("forming") // forming | active | completed | paused | disputed
+  isFrozen       Boolean  @default(false)
+  frozenBy       String?  // admin ID
+  frozenReason   String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  disputes Dispute[]
+
+  @@index([status])
+  @@index([creatorWallet])
+  @@index([isFrozen])
+}
+
+// =============================================================================
+// Notifications
+// =============================================================================
+
+/// Persistent notification history — Socket.io delivers in real-time,
+/// this table lets users see missed notifications.
+model Notification {
+  id        String   @id @default(uuid())
+  wallet    String
+  type      String   // contribution:received | rotation:completed | slash:warning | pod:status
+  title     String
+  body      String
+  data      Json?    // arbitrary metadata (podId, amount, etc.)
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  member Member? @relation(fields: [wallet], references: [wallet])
+
+  @@index([wallet, read])
+  @@index([createdAt])
+}
+
+// =============================================================================
+// Disputes
+// =============================================================================
+
+/// Dispute record for pod conflict resolution.
+model Dispute {
+  id          String    @id @default(uuid())
+  podId       String
+  raisedBy    String    // wallet address
+  reason      String
+  status      String    @default("open") // open | resolved | dismissed
+  resolution  String?
+  resolvedBy  String?   // admin ID who resolved
+  createdAt   DateTime  @default(now())
+  resolvedAt  DateTime?
+
+  pod Pod @relation(fields: [podId], references: [podId])
+
+  @@index([podId])
+  @@index([status])
+  @@index([createdAt])
+}

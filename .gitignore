@@ -60,6 +60,10 @@ keys/
 crank/node_modules/
 crank/dist/
 
+# Backend API
+api/node_modules/
+api/dist/
+
 # Misc
 .turbo/
 tmp/
