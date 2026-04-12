@@ -1,9 +1,9 @@
 {
   "compilerOptions": {
-    "target": "ESNext",
+    "target": "esnext",
     "useDefineForClassFields": true,
-    "module": "ESNext",
-    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "module": "esnext",
+    "lib": ["esnext", "dom", "dom.iterable"],
     "skipLibCheck": true,
 
     /* Bundler mode */

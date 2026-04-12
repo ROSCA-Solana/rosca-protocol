@@ -9,7 +9,11 @@ interface PodData {
   status: 'Forming' | 'Active' | 'Completed';
 }
 
-export function PodCard({ pod }: { pod: PodData }) {
+export interface PodCardProps {
+  pod: PodData;
+}
+
+export function PodCard({ pod }: PodCardProps) {
   return `
     <div class="glass p-8 rounded-[32px] border border-white/5 hover:border-emerald-500/20 transition-all group">
       <div class="flex justify-between items-start mb-8">

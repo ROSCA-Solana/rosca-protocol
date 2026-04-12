@@ -1,26 +1,33 @@
 import './style.css';
 import { mount } from './lib/utils';
-import { connectWallet } from './lib/wallet';
+import { connectWallet, disconnectWallet } from './lib/wallet';
 import { Sidebar } from './components/layout/Sidebar';
 import { PremiumButton } from './components/ui/PremiumButton';
 import { RotationRing } from './components/features/RotationRing';
 import { StatCard } from './components/ui/StatCard';
 import { PodCard } from './components/features/PodCard';
+import { SlotGrid } from './components/features/SlotGrid';
+import { SlidingSheet } from './components/layout/SlidingSheet';
 
 // 1. App State
 interface AppState {
   address: string | null;
   currentPage: string;
+  isSheetOpen: boolean;
+  selectedPod: any | null;
 }
 
 const state: AppState = {
   address: null,
   currentPage: window.location.hash.slice(1) || 'home',
+  isSheetOpen: false,
+  selectedPod: null,
 };
 
 // 2. Router
 function handleRoute() {
   state.currentPage = window.location.hash.slice(1) || 'home';
+  closeSheet(); 
   renderApp();
 }
 
@@ -36,6 +43,29 @@ async function handleConnect() {
     if (btn) btn.innerText = 'Connect Wallet';
     console.error(err);
   }
+}
+
+async function handleDisconnect() {
+  try {
+    await disconnectWallet();
+    state.address = null;
+    window.location.hash = '#home';
+    renderApp();
+  } catch (err) {
+    console.error(err);
+  }
+}
+
+function openSheet(pod: any) {
+  state.selectedPod = pod;
+  state.isSheetOpen = true;
+  renderApp();
+}
+
+function closeSheet() {
+  state.isSheetOpen = false;
+  state.selectedPod = null;
+  renderApp();
 }
 
 // 4. Page Content Generators
@@ -77,10 +107,6 @@ function getPageContent() {
              <div>
                 <h1 class="text-5xl font-black font-outfit uppercase tracking-tighter">Marketplace</h1>
                 <p class="text-white/40">Find the circle that matches your savings goals.</p>
-             </div>
-             <div class="flex gap-2">
-                <button class="px-4 py-2 glass rounded-lg text-xs font-bold text-white/60">Filter</button>
-                <button class="px-4 py-2 glass rounded-lg text-xs font-bold text-white/60">Search</button>
              </div>
           </header>
 
@@ -139,61 +165,42 @@ function getPageContent() {
           </div>
         </div>
       `;
-    case 'admin-overview':
-    case 'admin-kyc':
-    case 'admin-pods':
+    case 'profile':
       return `
-        <div class="space-y-12 py-10 animate-in fade-in duration-500">
-          <header class="space-y-2">
-            <h1 class="text-5xl font-black font-outfit uppercase tracking-tighter text-emerald-400">Control Center</h1>
-            <p class="text-white/40">Secure protocol management interface for authorized administrators.</p>
+        <div class="max-w-4xl mx-auto space-y-12 py-10">
+          <header class="flex justify-between items-center">
+            <h1 class="text-5xl font-black font-outfit uppercase tracking-tighter">Account</h1>
+            ${PremiumButton({ id: 'disconnect-btn-profile', label: 'Disconnect Wallet', variant: 'outline' })}
           </header>
-          
-          <div class="grid grid-cols-1 md:grid-cols-4 gap-6">
-             <div class="glass p-6 rounded-2xl border-l-4 border-emerald-500">
-                <div class="text-[10px] text-white/20 uppercase font-black mb-1">Total TVL</div>
-                <div class="text-2xl font-bold font-outfit">$12,410,200</div>
-             </div>
-             <div class="glass p-6 rounded-2xl">
-                <div class="text-[10px] text-white/20 uppercase font-black mb-1">Stagnant Pods</div>
-                <div class="text-2xl font-bold font-outfit text-gold-500">3</div>
-             </div>
-             <div class="glass p-6 rounded-2xl">
-                <div class="text-[10px] text-white/20 uppercase font-black mb-1">KYC Pending</div>
-                <div class="text-2xl font-bold font-outfit text-emerald-400">12</div>
-             </div>
-             <div class="glass p-6 rounded-2xl">
-                <div class="text-[10px] text-white/20 uppercase font-black mb-1">Fee Revenue</div>
-                <div class="text-2xl font-bold font-outfit">42.5 SOL</div>
-             </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div class="glass p-12 rounded-[48px] border-emerald-500/20 bg-gradient-to-br from-emerald-500/5 to-transparent flex flex-col items-center">
+               <div class="w-24 h-24 rounded-full bg-emerald-500/20 flex items-center justify-center mb-6">
+                 <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+               </div>
+               <div class="text-2xl font-bold mb-1">KYC Verified</div>
+               <div class="text-xs text-white/40 uppercase font-black">Level 2 Authority</div>
+            </div>
+
+            <div class="glass p-12 rounded-[48px] flex flex-col items-center">
+               <div class="text-6xl font-black font-outfit text-white mb-2">94</div>
+               <div class="text-xs text-white/40 uppercase font-black mb-4">Reputation Score</div>
+               <div class="flex gap-2">
+                  ${Array(5).fill(0).map(() => `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>`).join('')}
+               </div>
+            </div>
           </div>
 
-          <div class="glass-emerald p-8 rounded-[40px] border-white/5">
-             <div class="flex justify-between items-center mb-8">
-                <h3 class="text-xl font-bold font-outfit uppercase tracking-wider">KYC Verification Queue</h3>
-                <button class="px-4 py-2 glass rounded-xl text-[10px] font-black uppercase tracking-widest text-emerald-400">Bulk Approve</button>
-             </div>
-             <div class="space-y-4">
-                ${[
-                  { wallet: '8Dhqcd2a1GW4CKHwGLsqARqyXAozD3Y4riinDSEqrfCN', score: 85, status: 'Pending' },
-                  { wallet: 'FeeN33wmSuNCZAtMrHce9Hx3qdbQQDop5WMPZhreyr4S', score: 92, status: 'Review' },
-                  { wallet: 'AHkvduC5nxGmpEBpQVGEHjsJ3GiVhnfrDGjBinfWicxb', score: 78, status: 'Pending' }
-                ].map(user => `
-                  <div class="flex items-center justify-between p-6 glass rounded-2xl hover:border-emerald-500/30 transition-all group">
-                    <div class="flex items-center gap-4">
-                      <div class="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center font-bold text-white/20">${user.wallet[0]}</div>
-                      <div>
-                        <div class="text-xs font-bold text-white group-hover:text-emerald-400 transition-colors">${user.wallet}</div>
-                        <div class="text-[10px] text-white/20 font-black">Applied 10m ago • Reputation: ${user.score}</div>
-                      </div>
-                    </div>
-                    <button class="px-6 py-2 bg-emerald-500/10 text-emerald-500 rounded-lg text-[10px] font-black uppercase tracking-widest hover:bg-emerald-500 hover:text-white transition-all">Verify Wallet</button>
-                  </div>
-                `).join('')}
-             </div>
+          <div class="glass p-8 rounded-3xl space-y-4">
+             <div class="text-xs text-white/20 uppercase font-black">Connected Wallet</div>
+             <div class="text-xl font-mono font-bold text-emerald-400 select-all">${state.address}</div>
           </div>
         </div>
       `;
+    case 'admin-overview':
+    case 'admin-kyc':
+    case 'admin-pods':
+      return `<div class="py-20 text-center"><h2 class="text-3xl font-black text-emerald-400">Admin Control Hidden</h2></div>`;
     default:
       return `<div class="p-20 text-center"><h1 class="text-4xl text-white/20 font-black uppercase font-outfit">Access Denied</h1></div>`;
   }
@@ -201,21 +208,19 @@ function getPageContent() {
 
 // 5. Main Render Loop
 function renderApp() {
-  // Sidebar
   mount('sidebar', Sidebar({ address: state.address }));
   
-  // Navbar
   mount('navbar', `
     <div class="flex-1"></div>
     <div class="flex items-center gap-6">
       ${state.address ? `
-        <div class="flex items-center gap-4 glass px-5 py-2.5 rounded-2xl border-white/5 hover:border-white/10 transition-all cursor-pointer group">
+        <a href="#profile" class="flex items-center gap-4 glass px-5 py-2.5 rounded-2xl border-white/5 hover:border-white/10 transition-all cursor-pointer group">
           <div class="w-6 h-6 rounded-full bg-gradient-to-tr from-emerald-500 to-emerald-300"></div>
-          <div class="flex flex-col">
+          <div class="flex flex-col text-left">
             <span class="text-[9px] text-white/30 uppercase font-black leading-none mb-0.5">Wallet</span>
             <span class="text-xs font-bold text-white group-hover:text-emerald-400 transition-colors">${state.address.slice(0, 4)}...${state.address.slice(-4)}</span>
           </div>
-        </div>
+        </a>
       ` : ''}
       ${PremiumButton({ 
         id: 'connect-btn',
@@ -225,21 +230,73 @@ function renderApp() {
     </div>
   `);
 
-  // Content
   mount('main-content', getPageContent());
+
+  // Sheet Rendering
+  const appContainer = document.getElementById('app');
+  let sheetMount = document.getElementById('sheet-mount');
+  if (!sheetMount) {
+    sheetMount = document.createElement('div');
+    sheetMount.id = 'sheet-mount';
+    appContainer?.appendChild(sheetMount);
+  }
+  
+  mount('sheet-mount', SlidingSheet({
+    title: state.selectedPod?.name || 'Pod Details',
+    isOpen: state.isSheetOpen,
+    onClose: closeSheet,
+    content: `
+      <div class="space-y-10">
+        <div class="glass p-8 rounded-3xl border-emerald-500/20">
+           <div class="text-xs text-white/20 uppercase font-black mb-4">Contribution Terms</div>
+           <div class="grid grid-cols-2 gap-8">
+              <div>
+                <div class="text-sm text-white/40">Amount</div>
+                <div class="text-2xl font-bold text-white">${state.selectedPod?.contribution}</div>
+              </div>
+              <div>
+                <div class="text-sm text-white/40">Cycle</div>
+                <div class="text-2xl font-bold text-white">${state.selectedPod?.cycle}</div>
+              </div>
+           </div>
+        </div>
+
+        ${SlotGrid({ slots: 10, occupiedCount: 4 })}
+
+        <div class="glass p-8 rounded-3xl space-y-4">
+           <h4 class="text-xs text-white/40 uppercase font-black tracking-widest">Protocol Stats</h4>
+           <div class="flex justify-between">
+              <span class="text-sm text-white/60">Yield Earned</span>
+              <span class="text-sm font-bold text-emerald-400">+1.2% APY</span>
+           </div>
+           <div class="flex justify-between">
+              <span class="text-sm text-white/60">Risk Level</span>
+              <span class="text-sm font-bold text-gold-500">Tier 1 Secure</span>
+           </div>
+        </div>
+      </div>
+    `
+  }));
 
   // Event Listeners
   if (!state.address) {
     document.getElementById('connect-btn')?.addEventListener('click', handleConnect);
   }
   
-  // Internal Page Links
-  document.getElementById('cta-browse')?.addEventListener('click', () => {
-    window.location.hash = '#browse';
+  document.getElementById('disconnect-btn-profile')?.addEventListener('click', handleDisconnect);
+  document.getElementById('close-sheet')?.addEventListener('click', closeSheet);
+  document.getElementById('cta-browse')?.addEventListener('click', () => window.location.hash = '#browse');
+  
+  // Connect Pod clicks to sheet
+  document.querySelectorAll('[id^="join-"]').forEach(btn => {
+     btn.addEventListener('click', (e) => {
+        const podName = (e.currentTarget as HTMLElement).id.split('join-')[1];
+        openSheet({ name: podName, contribution: '1,000 USDC', cycle: '7 Days' });
+     });
   });
 }
 
 // 6. Initialization
 window.addEventListener('hashchange', handleRoute);
 renderApp();
-console.log('Premium ROSCA Universe v3.0 Initialized');
+console.log('Ultimate ROSCA Experience v4.0 Initialized');

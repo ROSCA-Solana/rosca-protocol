@@ -29,7 +29,7 @@ export async function connectWallet(): Promise<string> {
 
   if (isMobile) {
     try {
-      return await transact(async (wallet) => {
+      return await transact(async (wallet: any) => {
         const { accounts } = await wallet.authorize({
           cluster: 'devnet',
           identity: APP_IDENTITY,
@@ -57,6 +57,20 @@ export async function connectWallet(): Promise<string> {
     console.error('Desktop connection failed', err);
     throw err;
   }
+}
+
+export async function disconnectWallet(): Promise<void> {
+  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+  
+  if (!isMobile) {
+    const provider = (window as any).solana || (window as any).phantom?.solana;
+    if (provider?.disconnect) {
+      await provider.disconnect();
+    }
+  }
+  
+  // Clear any local session state if needed
+  console.log('Wallet disconnected');
 }
 
 export function getProvider() {
