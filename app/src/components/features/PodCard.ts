@@ -1,44 +1,44 @@
 import { cn } from '../../lib/utils';
 import { PremiumButton } from '../ui/PremiumButton';
 
-interface PodCardProps {
-  id: string;
+interface PodData {
   name: string;
-  contributionAmount: number;
-  memberCount: number;
-  maxMembers: number;
-  yieldEnabled: boolean;
-  status: string;
+  contribution: string;
+  cycle: string;
+  members: string;
+  status: 'Forming' | 'Active' | 'Completed';
 }
 
-export function PodCard({ name, contributionAmount, memberCount, maxMembers, yieldEnabled, status }: PodCardProps) {
+export function PodCard({ pod }: { pod: PodData }) {
   return `
-    <div class="glass flex flex-col p-6 rounded-3xl hover:border-emerald-500/30 transition-all group">
-      <div class="flex justify-between items-start mb-6">
-        <span class="text-[10px] font-black uppercase tracking-widest px-2 py-0.5 rounded border border-white/20 text-white/40">
-          ${status}
-        </span>
-        ${yieldEnabled ? `
-          <div class="text-[8px] font-black text-emerald-400 bg-emerald-500/10 px-2 py-1 rounded border border-emerald-500/20">
-            YIELD ENABLED
+    <div class="glass p-8 rounded-[32px] border border-white/5 hover:border-emerald-500/20 transition-all group">
+      <div class="flex justify-between items-start mb-8">
+        <div>
+          <h3 class="text-2xl font-bold font-outfit mb-1">${pod.name}</h3>
+          <div class="flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full ${pod.status === 'Forming' ? 'bg-gold-500 animate-pulse' : 'bg-emerald-500'}"></span>
+            <span class="text-[10px] text-white/40 uppercase font-black">${pod.status}</span>
           </div>
-        ` : ''}
-      </div>
-
-      <h3 class="text-xl font-bold font-outfit mb-4 text-white group-hover:text-gold-400 transition-colors">
-        ${name}
-      </h3>
-
-      <div class="space-y-3 mb-8 flex-grow">
-        <div class="text-xs text-white/50">
-          Contribution: <span class="text-white font-bold">${(contributionAmount / 1_000_000).toLocaleString()} USDC</span>
         </div>
-        <div class="text-xs text-white/50">
-          Members: <span class="text-white font-bold">${memberCount}/${maxMembers}</span>
+        <div class="text-right">
+          <div class="text-xl font-bold text-emerald-400">${pod.contribution}</div>
+          <div class="text-[10px] text-white/40 uppercase font-black">${pod.cycle}</div>
         </div>
       </div>
 
-      ${PremiumButton({ label: 'View Details', variant: 'secondary', size: 'sm', className: 'w-full' })}
+      <div class="flex items-center justify-between pt-6 border-t border-white/5">
+        <div class="flex -space-x-2">
+           ${Array(3).fill(0).map((_, i) => `
+             <div class="w-8 h-8 rounded-full border-2 border-[#020617] bg-white/10 flex items-center justify-center text-[10px] font-bold">U${i}</div>
+           `).join('')}
+           <div class="w-8 h-8 rounded-full border-2 border-[#020617] bg-emerald-500/10 flex items-center justify-center text-[10px] font-bold text-emerald-400">+${parseInt(pod.members.split('/')[1]) - 3}</div>
+        </div>
+        <div class="text-xs font-bold text-white/60">${pod.members} Joined</div>
+      </div>
+
+      <div class="mt-8 opacity-0 group-hover:opacity-100 transition-opacity translate-y-2 group-hover:translate-y-0 duration-300">
+        ${PremiumButton({ id: `join-${pod.name}`, label: 'View Details', variant: 'outline', className: 'w-full' })}
+      </div>
     </div>
   `;
 }

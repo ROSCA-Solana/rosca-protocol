@@ -12,6 +12,17 @@ const APP_IDENTITY = {
   icon: 'https://solana.com/favicon.ico', // Placeholder
 };
 
+export const ADMIN_WALLETS = [
+  '8Dhqcd2a1GW4CKHwGLsqARqyXAozD3Y4riinDSEqrfCN',
+  'FeeN33wmSuNCZAtMrHce9Hx3qdbQQDop5WMPZhreyr4S',
+  'AHkvduC5nxGmpEBpQVGEHjsJ3GiVhnfrDGjBinfWicxb'
+];
+
+export function isAuthorizedAdmin(address: string | null): boolean {
+  if (!address) return false;
+  return ADMIN_WALLETS.includes(address);
+}
+
 export async function connectWallet(): Promise<string> {
   // 1. Check for Mobile (MWA)
   const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
