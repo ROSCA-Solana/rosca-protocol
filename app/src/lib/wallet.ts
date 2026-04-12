@@ -1,0 +1,56 @@
+import { transact } from '@solana-mobile/mobile-wallet-adapter-protocol';
+import { Connection, clusterApiUrl } from '@solana/web3.js';
+
+export interface WalletState {
+  publicKey: string | null;
+  isConnected: boolean;
+}
+
+const APP_IDENTITY = {
+  name: 'Rosca Protocol',
+  uri: 'https://rosca.finance', // Placeholder
+  icon: 'https://solana.com/favicon.ico', // Placeholder
+};
+
+export async function connectWallet(): Promise<string> {
+  // 1. Check for Mobile (MWA)
+  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+  if (isMobile) {
+    try {
+      return await transact(async (wallet) => {
+        const { accounts } = await wallet.authorize({
+          cluster: 'devnet',
+          identity: APP_IDENTITY,
+        });
+        return accounts[0].address;
+      });
+    } catch (err) {
+      console.error('MWA connection failed', err);
+      throw err;
+    }
+  }
+
+  // 2. Desktop (Injected Providers)
+  const provider = (window as any).solana || (window as any).phantom?.solana;
+  
+  if (!provider) {
+    window.open('https://phantom.app/', '_blank');
+    throw new Error('Wallet not found. Please install Phantom.');
+  }
+
+  try {
+    const resp = await provider.connect();
+    return resp.publicKey.toString();
+  } catch (err) {
+    console.error('Desktop connection failed', err);
+    throw err;
+  }
+}
+
+export function getProvider() {
+  if ('solana' in window) {
+    return (window as any).solana;
+  }
+  return null;
+}
