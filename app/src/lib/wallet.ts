@@ -1,7 +1,6 @@
 import { transact } from '@solana-mobile/mobile-wallet-adapter-protocol';
-import { Connection, clusterApiUrl, PublicKey } from '@solana/web3.js';
+import { Connection, clusterApiUrl } from '@solana/web3.js';
 
-// The 2026 Standard Identity
 const APP_IDENTITY = {
   name: 'Rosca Protocol',
   uri: 'https://rosca.finance',
@@ -14,47 +13,71 @@ export const ADMIN_WALLETS = [
   'AHkvduC5nxGmpEBpQVGEHjsJ3GiVhnfrDGjBinfWicxb'
 ];
 
-export async function connectWallet(): Promise<string> {
-  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+export interface DetectedWallet {
+  id: string;
+  name: string;
+  icon: string;
+  adapter: any;
+}
 
-  if (isMobile) {
-    return await transact(async (wallet: any) => {
-      const { accounts } = await wallet.authorize({
-        cluster: 'devnet',
-        identity: APP_IDENTITY,
-      });
-      return accounts[0].address;
-    });
-  }
+export function isMobile(): boolean {
+  return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (window.innerWidth <= 768 && 'ontouchstart' in window);
+}
 
-  // 2026 Desktop standard: Support multiple injected providers
-  const provider = (window as any).solana || (window as any).phantom?.solana || (window as any).solflare?.solana;
+export function getDetectedWallets(): DetectedWallet[] {
+  const wallets: DetectedWallet[] = [];
+  const w = window as any;
+
+  if (w.phantom?.solana) wallets.push({ id: 'phantom', name: 'Phantom', icon: 'https://phantom.app/favicon.ico', adapter: w.phantom.solana });
+  if (w.solflare?.solana) wallets.push({ id: 'solflare', name: 'Solflare', icon: 'https://solflare.com/favicon.ico', adapter: w.solflare.solana });
+  if (w.trustwallet?.solana) wallets.push({ id: 'trust', name: 'Trust Wallet', icon: 'https://trustwallet.com/favicon.ico', adapter: w.trustwallet.solana });
+  if (w.backpack?.solana) wallets.push({ id: 'backpack', name: 'Backpack', icon: 'https://backpack.app/favicon.ico', adapter: w.backpack.solana });
   
-  if (!provider) {
-    window.open('https://phantom.app/', '_blank');
-    throw new Error('No Solana wallet detected. Please install Phantom or Solflare.');
+  // Standard Injected
+  if (w.solana && !wallets.find(x => x.adapter === w.solana)) {
+    wallets.push({ id: 'injected', name: 'Browser Wallet', icon: 'https://solana.com/favicon.ico', adapter: w.solana });
   }
+
+  return wallets;
+}
+
+export async function connectToWallet(id: string): Promise<string> {
+  // Mobile check using the new refined function to avoid Desktop MWA leaks
+  if (isMobile()) {
+    try {
+      return await transact(async (wallet: any) => {
+        const { accounts } = await wallet.authorize({ cluster: 'devnet', identity: APP_IDENTITY });
+        return accounts[0].address;
+      });
+    } catch (err) {
+      console.error('MWA Error', err);
+      throw err;
+    }
+  }
+
+  const wallets = getDetectedWallets();
+  const target = wallets.find(w => w.id === id);
+
+  if (!target) throw new Error(`${id} wallet not detected.`);
 
   try {
-    const resp = await provider.connect();
+    const resp = await target.adapter.connect();
     return resp.publicKey.toString();
-  } catch (err) {
-    console.error('Connection failed', err);
+  } catch (err: any) {
+    if (err.message?.includes('User rejected')) throw new Error('Connection cancelled by user.');
     throw err;
   }
 }
 
 export async function disconnectWallet(): Promise<void> {
-  const provider = (window as any).solana || (window as any).phantom?.solana || (window as any).solflare?.solana;
-  if (provider?.disconnect) {
-    await provider.disconnect();
+  const wallets = getDetectedWallets();
+  for (const w of wallets) {
+    if (w.adapter?.disconnect) await w.adapter.disconnect();
   }
-  console.log('Elite Wallet Disconnected');
 }
 
 export function isAuthorizedAdmin(address: string | null): boolean {
-  if (!address) return false;
-  return ADMIN_WALLETS.includes(address);
+  return !!address && ADMIN_WALLETS.includes(address);
 }
 
 export const connection = new Connection(clusterApiUrl('devnet'), 'confirmed');

@@ -1,6 +1,6 @@
 import './style.css';
 import { mount } from './lib/utils';
-import { connectWallet, disconnectWallet } from './lib/wallet';
+import { connectToWallet, disconnectWallet, getDetectedWallets } from './lib/wallet';
 import { Sidebar } from './components/layout/Sidebar';
 import { PremiumButton } from './components/ui/PremiumButton';
 import { RotationRing } from './components/features/RotationRing';
@@ -11,6 +11,7 @@ import { SlidingSheet } from './components/layout/SlidingSheet';
 import { WalletMenu } from './components/layout/WalletMenu';
 import { NotificationPanel } from './components/features/NotificationPanel';
 import { PodChat } from './components/features/PodChat';
+import { WalletSelector } from './components/ui/WalletSelector';
 
 // 1. App State
 interface AppState {
@@ -20,6 +21,7 @@ interface AppState {
   selectedPod: any | null;
   isWalletMenuOpen: boolean;
   isNotificationsOpen: boolean;
+  isWalletSelectorOpen: boolean;
 }
 
 const state: AppState = {
@@ -29,6 +31,7 @@ const state: AppState = {
   selectedPod: null,
   isWalletMenuOpen: false,
   isNotificationsOpen: false,
+  isWalletSelectorOpen: false,
 };
 
 // 2. Router
@@ -37,19 +40,33 @@ function handleRoute() {
   closeSheet(); 
   state.isWalletMenuOpen = false;
   state.isNotificationsOpen = false;
+  state.isWalletSelectorOpen = false;
   renderApp();
 }
 
 // 3. Handlers
-async function handleConnect() {
+function openWalletSelector() {
+  state.isWalletSelectorOpen = true;
+  renderApp();
+}
+
+function closeWalletSelector() {
+  state.isWalletSelectorOpen = false;
+  renderApp();
+}
+
+async function handleWalletSelection(id: string) {
+  closeWalletSelector();
   const btn = document.getElementById('connect-btn');
   if (btn) btn.innerText = 'Connecting...';
+  
   try {
-    const address = await connectWallet();
+    const address = await connectToWallet(id);
     state.address = address;
     renderApp();
-  } catch (err) {
+  } catch (err: any) {
     if (btn) btn.innerText = 'Connect Wallet';
+    alert(err.message || 'Connection failed');
     console.error(err);
   }
 }
@@ -233,7 +250,6 @@ function renderApp() {
   mount('navbar', `
     <div class="flex-1"></div>
     <div class="flex items-center gap-6 relative">
-      <!-- Notification Bell -->
       <button id="notif-btn" class="w-12 h-12 glass rounded-2xl flex items-center justify-center text-white/40 hover:text-white hover:border-white/20 transition-all relative">
         <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0"/></svg>
         <span class="absolute top-3 right-3 w-2 h-2 bg-emerald-500 rounded-full border-2 border-[#020617]"></span>
@@ -258,27 +274,37 @@ function renderApp() {
           onClose: () => { state.isWalletMenuOpen = false; renderApp(); },
           onDisconnect: handleDisconnect
         })}
-      ` : ''}
-      
-      ${!state.address ? PremiumButton({ 
-        id: 'connect-btn',
-        label: 'Connect Wallet', 
-        variant: 'primary' 
-      }) : ''}
+      ` : `
+        ${PremiumButton({ 
+          id: 'connect-btn',
+          label: 'Connect Wallet', 
+          variant: 'primary' 
+        })}
+      `}
     </div>
   `);
 
   mount('main-content', getPageContent());
 
-  // Sheet Rendering
+  // Overlays (Selector, Sheet)
   const appContainer = document.getElementById('app');
-  let sheetMount = document.getElementById('sheet-mount');
-  if (!sheetMount) {
-    sheetMount = document.createElement('div');
-    sheetMount.id = 'sheet-mount';
-    appContainer?.appendChild(sheetMount);
+  let overlayMount = document.getElementById('overlay-mount');
+  if (!overlayMount) {
+    overlayMount = document.createElement('div');
+    overlayMount.id = 'overlay-mount';
+    appContainer?.appendChild(overlayMount);
   }
   
+  mount('overlay-mount', `
+    ${WalletSelector({ 
+      isOpen: state.isWalletSelectorOpen, 
+      onSelect: handleWalletSelection, 
+      onClose: closeWalletSelector 
+    })}
+    <div id="sheet-mount"></div>
+  `);
+
+  // Sheet Rendering
   mount('sheet-mount', SlidingSheet({
     title: state.selectedPod?.name || 'Pod Details',
     isOpen: state.isSheetOpen,
@@ -298,10 +324,8 @@ function renderApp() {
               </div>
            </div>
         </div>
-
         ${SlotGrid({ slots: 10, occupiedCount: 4 })}
-        
-        <div class="pt-8 border-t border-white/5">
+        <div class="pt-8 border-t border-white/5 font-inter">
            ${PodChat()}
         </div>
       </div>
@@ -310,16 +334,24 @@ function renderApp() {
 
   // Re-bind Event Listeners
   if (!state.address) {
-    document.getElementById('connect-btn')?.addEventListener('click', handleConnect);
+    document.getElementById('connect-btn')?.addEventListener('click', openWalletSelector);
   } else {
-    document.getElementById('wallet-trigger')?.addEventListener('click', (e) => {
-      e.stopPropagation();
-      toggleWalletMenu();
-    });
+    document.getElementById('wallet-trigger')?.addEventListener('click', toggleWalletMenu);
     document.getElementById('menu-disconnect')?.addEventListener('click', handleDisconnect);
     document.getElementById('wallet-menu-overlay')?.addEventListener('click', () => {
       state.isWalletMenuOpen = false;
       renderApp();
+    });
+  }
+
+  // Selector Listeners
+  if (state.isWalletSelectorOpen) {
+    document.getElementById('close-selector')?.addEventListener('click', closeWalletSelector);
+    document.getElementById('selector-overlay')?.addEventListener('click', (e) => {
+       if (e.target === e.currentTarget) closeWalletSelector();
+    });
+    getDetectedWallets().forEach(w => {
+       document.getElementById(`wallet-${w.id}`)?.addEventListener('click', () => handleWalletSelection(w.id));
     });
   }
   
@@ -332,7 +364,6 @@ function renderApp() {
   document.getElementById('close-sheet')?.addEventListener('click', closeSheet);
   document.getElementById('cta-browse')?.addEventListener('click', () => window.location.hash = '#browse');
   
-  // Connect Pod clicks to sheet
   document.querySelectorAll('[id^="join-"]').forEach(btn => {
      btn.addEventListener('click', (e) => {
         const podName = (e.currentTarget as HTMLElement).id.split('join-')[1];
@@ -344,4 +375,4 @@ function renderApp() {
 // 6. Initialization
 window.addEventListener('hashchange', handleRoute);
 renderApp();
-console.log('Elite ROSCA Universe v9.5 Initialized');
+console.log('Universal ROSCA Experience v10.0 Initialized');
