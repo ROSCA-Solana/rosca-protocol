@@ -8,6 +8,9 @@ import { StatCard } from './components/ui/StatCard';
 import { PodCard } from './components/features/PodCard';
 import { SlotGrid } from './components/features/SlotGrid';
 import { SlidingSheet } from './components/layout/SlidingSheet';
+import { WalletMenu } from './components/layout/WalletMenu';
+import { NotificationPanel } from './components/features/NotificationPanel';
+import { PodChat } from './components/features/PodChat';
 
 // 1. App State
 interface AppState {
@@ -15,6 +18,8 @@ interface AppState {
   currentPage: string;
   isSheetOpen: boolean;
   selectedPod: any | null;
+  isWalletMenuOpen: boolean;
+  isNotificationsOpen: boolean;
 }
 
 const state: AppState = {
@@ -22,12 +27,16 @@ const state: AppState = {
   currentPage: window.location.hash.slice(1) || 'home',
   isSheetOpen: false,
   selectedPod: null,
+  isWalletMenuOpen: false,
+  isNotificationsOpen: false,
 };
 
 // 2. Router
 function handleRoute() {
   state.currentPage = window.location.hash.slice(1) || 'home';
   closeSheet(); 
+  state.isWalletMenuOpen = false;
+  state.isNotificationsOpen = false;
   renderApp();
 }
 
@@ -49,6 +58,7 @@ async function handleDisconnect() {
   try {
     await disconnectWallet();
     state.address = null;
+    state.isWalletMenuOpen = false;
     window.location.hash = '#home';
     renderApp();
   } catch (err) {
@@ -65,6 +75,18 @@ function openSheet(pod: any) {
 function closeSheet() {
   state.isSheetOpen = false;
   state.selectedPod = null;
+  renderApp();
+}
+
+function toggleWalletMenu() {
+  state.isWalletMenuOpen = !state.isWalletMenuOpen;
+  state.isNotificationsOpen = false;
+  renderApp();
+}
+
+function toggleNotifications() {
+  state.isNotificationsOpen = !state.isNotificationsOpen;
+  state.isWalletMenuOpen = false;
   renderApp();
 }
 
@@ -170,7 +192,6 @@ function getPageContent() {
         <div class="max-w-4xl mx-auto space-y-12 py-10">
           <header class="flex justify-between items-center">
             <h1 class="text-5xl font-black font-outfit uppercase tracking-tighter">Account</h1>
-            ${PremiumButton({ id: 'disconnect-btn-profile', label: 'Disconnect Wallet', variant: 'outline' })}
           </header>
 
           <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
@@ -178,29 +199,28 @@ function getPageContent() {
                <div class="w-24 h-24 rounded-full bg-emerald-500/20 flex items-center justify-center mb-6">
                  <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                </div>
-               <div class="text-2xl font-bold mb-1">KYC Verified</div>
-               <div class="text-xs text-white/40 uppercase font-black">Level 2 Authority</div>
+               <div class="text-2xl font-bold mb-1 text-emerald-400">KYC Verified</div>
+               <div class="text-xs text-white/40 uppercase font-black tracking-widest">Protocol Identity Confirmed</div>
             </div>
 
             <div class="glass p-12 rounded-[48px] flex flex-col items-center">
                <div class="text-6xl font-black font-outfit text-white mb-2">94</div>
-               <div class="text-xs text-white/40 uppercase font-black mb-4">Reputation Score</div>
+               <div class="text-xs text-white/40 uppercase font-black mb-4 tracking-widest">Reputation Score</div>
                <div class="flex gap-2">
-                  ${Array(5).fill(0).map(() => `<span class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>`).join('')}
+                  ${Array(5).fill(0).map(() => `<span class="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]"></span>`).join('')}
                </div>
             </div>
           </div>
 
-          <div class="glass p-8 rounded-3xl space-y-4">
-             <div class="text-xs text-white/20 uppercase font-black">Connected Wallet</div>
-             <div class="text-xl font-mono font-bold text-emerald-400 select-all">${state.address}</div>
+          <div class="glass p-8 rounded-3xl space-y-6">
+             <div class="text-xs text-white/20 uppercase font-black">Connected Wallet Information</div>
+             <div class="flex items-center gap-4 bg-white/5 p-4 rounded-xl border border-white/5">
+                <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-emerald-500 to-emerald-300"></div>
+                <div class="flex-1 font-mono font-bold text-white select-all break-all overflow-hidden text-ellipsis">${state.address}</div>
+             </div>
           </div>
         </div>
       `;
-    case 'admin-overview':
-    case 'admin-kyc':
-    case 'admin-pods':
-      return `<div class="py-20 text-center"><h2 class="text-3xl font-black text-emerald-400">Admin Control Hidden</h2></div>`;
     default:
       return `<div class="p-20 text-center"><h1 class="text-4xl text-white/20 font-black uppercase font-outfit">Access Denied</h1></div>`;
   }
@@ -212,21 +232,39 @@ function renderApp() {
   
   mount('navbar', `
     <div class="flex-1"></div>
-    <div class="flex items-center gap-6">
+    <div class="flex items-center gap-6 relative">
+      <!-- Notification Bell -->
+      <button id="notif-btn" class="w-12 h-12 glass rounded-2xl flex items-center justify-center text-white/40 hover:text-white hover:border-white/20 transition-all relative">
+        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span class="absolute top-3 right-3 w-2 h-2 bg-emerald-500 rounded-full border-2 border-[#020617]"></span>
+      </button>
+      ${NotificationPanel({ 
+        isOpen: state.isNotificationsOpen, 
+        onClose: () => { state.isNotificationsOpen = false; renderApp(); } 
+      })}
+
       ${state.address ? `
-        <a href="#profile" class="flex items-center gap-4 glass px-5 py-2.5 rounded-2xl border-white/5 hover:border-white/10 transition-all cursor-pointer group">
+        <div id="wallet-trigger" class="flex items-center gap-4 glass px-5 py-2.5 rounded-2xl border-white/5 hover:border-white/10 transition-all cursor-pointer group">
           <div class="w-6 h-6 rounded-full bg-gradient-to-tr from-emerald-500 to-emerald-300"></div>
           <div class="flex flex-col text-left">
             <span class="text-[9px] text-white/30 uppercase font-black leading-none mb-0.5">Wallet</span>
             <span class="text-xs font-bold text-white group-hover:text-emerald-400 transition-colors">${state.address.slice(0, 4)}...${state.address.slice(-4)}</span>
           </div>
-        </a>
+          <svg class="w-3 h-3 text-white/20 group-hover:text-emerald-400 transition-all" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg>
+        </div>
+        ${WalletMenu({ 
+          address: state.address, 
+          isOpen: state.isWalletMenuOpen, 
+          onClose: () => { state.isWalletMenuOpen = false; renderApp(); },
+          onDisconnect: handleDisconnect
+        })}
       ` : ''}
-      ${PremiumButton({ 
+      
+      ${!state.address ? PremiumButton({ 
         id: 'connect-btn',
-        label: state.address ? 'Connected' : 'Connect Wallet', 
-        variant: state.address ? 'secondary' : 'primary' 
-      })}
+        label: 'Connect Wallet', 
+        variant: 'primary' 
+      }) : ''}
     </div>
   `);
 
@@ -246,7 +284,7 @@ function renderApp() {
     isOpen: state.isSheetOpen,
     onClose: closeSheet,
     content: `
-      <div class="space-y-10">
+      <div class="space-y-12">
         <div class="glass p-8 rounded-3xl border-emerald-500/20">
            <div class="text-xs text-white/20 uppercase font-black mb-4">Contribution Terms</div>
            <div class="grid grid-cols-2 gap-8">
@@ -262,28 +300,35 @@ function renderApp() {
         </div>
 
         ${SlotGrid({ slots: 10, occupiedCount: 4 })}
-
-        <div class="glass p-8 rounded-3xl space-y-4">
-           <h4 class="text-xs text-white/40 uppercase font-black tracking-widest">Protocol Stats</h4>
-           <div class="flex justify-between">
-              <span class="text-sm text-white/60">Yield Earned</span>
-              <span class="text-sm font-bold text-emerald-400">+1.2% APY</span>
-           </div>
-           <div class="flex justify-between">
-              <span class="text-sm text-white/60">Risk Level</span>
-              <span class="text-sm font-bold text-gold-500">Tier 1 Secure</span>
-           </div>
+        
+        <div class="pt-8 border-t border-white/5">
+           ${PodChat()}
         </div>
       </div>
     `
   }));
 
-  // Event Listeners
+  // Re-bind Event Listeners
   if (!state.address) {
     document.getElementById('connect-btn')?.addEventListener('click', handleConnect);
+  } else {
+    document.getElementById('wallet-trigger')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      toggleWalletMenu();
+    });
+    document.getElementById('menu-disconnect')?.addEventListener('click', handleDisconnect);
+    document.getElementById('wallet-menu-overlay')?.addEventListener('click', () => {
+      state.isWalletMenuOpen = false;
+      renderApp();
+    });
   }
   
-  document.getElementById('disconnect-btn-profile')?.addEventListener('click', handleDisconnect);
+  document.getElementById('notif-btn')?.addEventListener('click', toggleNotifications);
+  document.getElementById('notif-overlay')?.addEventListener('click', () => {
+    state.isNotificationsOpen = false;
+    renderApp();
+  });
+  
   document.getElementById('close-sheet')?.addEventListener('click', closeSheet);
   document.getElementById('cta-browse')?.addEventListener('click', () => window.location.hash = '#browse');
   
@@ -299,4 +344,4 @@ function renderApp() {
 // 6. Initialization
 window.addEventListener('hashchange', handleRoute);
 renderApp();
-console.log('Ultimate ROSCA Experience v4.0 Initialized');
+console.log('Elite ROSCA Universe v9.5 Initialized');

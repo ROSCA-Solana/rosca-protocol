@@ -1,15 +1,11 @@
 import { transact } from '@solana-mobile/mobile-wallet-adapter-protocol';
-import { Connection, clusterApiUrl } from '@solana/web3.js';
+import { Connection, clusterApiUrl, PublicKey } from '@solana/web3.js';
 
-export interface WalletState {
-  publicKey: string | null;
-  isConnected: boolean;
-}
-
+// The 2026 Standard Identity
 const APP_IDENTITY = {
   name: 'Rosca Protocol',
-  uri: 'https://rosca.finance', // Placeholder
-  icon: 'https://solana.com/favicon.ico', // Placeholder
+  uri: 'https://rosca.finance',
+  icon: 'https://solana.com/favicon.ico',
 };
 
 export const ADMIN_WALLETS = [
@@ -18,64 +14,47 @@ export const ADMIN_WALLETS = [
   'AHkvduC5nxGmpEBpQVGEHjsJ3GiVhnfrDGjBinfWicxb'
 ];
 
-export function isAuthorizedAdmin(address: string | null): boolean {
-  if (!address) return false;
-  return ADMIN_WALLETS.includes(address);
-}
-
 export async function connectWallet(): Promise<string> {
-  // 1. Check for Mobile (MWA)
   const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
 
   if (isMobile) {
-    try {
-      return await transact(async (wallet: any) => {
-        const { accounts } = await wallet.authorize({
-          cluster: 'devnet',
-          identity: APP_IDENTITY,
-        });
-        return accounts[0].address;
+    return await transact(async (wallet: any) => {
+      const { accounts } = await wallet.authorize({
+        cluster: 'devnet',
+        identity: APP_IDENTITY,
       });
-    } catch (err) {
-      console.error('MWA connection failed', err);
-      throw err;
-    }
+      return accounts[0].address;
+    });
   }
 
-  // 2. Desktop (Injected Providers)
-  const provider = (window as any).solana || (window as any).phantom?.solana;
+  // 2026 Desktop standard: Support multiple injected providers
+  const provider = (window as any).solana || (window as any).phantom?.solana || (window as any).solflare?.solana;
   
   if (!provider) {
     window.open('https://phantom.app/', '_blank');
-    throw new Error('Wallet not found. Please install Phantom.');
+    throw new Error('No Solana wallet detected. Please install Phantom or Solflare.');
   }
 
   try {
     const resp = await provider.connect();
     return resp.publicKey.toString();
   } catch (err) {
-    console.error('Desktop connection failed', err);
+    console.error('Connection failed', err);
     throw err;
   }
 }
 
 export async function disconnectWallet(): Promise<void> {
-  const isMobile = /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
-  
-  if (!isMobile) {
-    const provider = (window as any).solana || (window as any).phantom?.solana;
-    if (provider?.disconnect) {
-      await provider.disconnect();
-    }
+  const provider = (window as any).solana || (window as any).phantom?.solana || (window as any).solflare?.solana;
+  if (provider?.disconnect) {
+    await provider.disconnect();
   }
-  
-  // Clear any local session state if needed
-  console.log('Wallet disconnected');
+  console.log('Elite Wallet Disconnected');
 }
 
-export function getProvider() {
-  if ('solana' in window) {
-    return (window as any).solana;
-  }
-  return null;
+export function isAuthorizedAdmin(address: string | null): boolean {
+  if (!address) return false;
+  return ADMIN_WALLETS.includes(address);
 }
+
+export const connection = new Connection(clusterApiUrl('devnet'), 'confirmed');
