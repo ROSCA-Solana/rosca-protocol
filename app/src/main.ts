@@ -1,6 +1,6 @@
 import './style.css';
 import { mount } from './lib/utils';
-import { connectToWallet, disconnectWallet, getDetectedWallets } from './lib/wallet';
+import { connectToWallet, disconnectWallet, getDetectedWallets, getSavedWalletId } from './lib/wallet';
 import { Sidebar } from './components/layout/Sidebar';
 import { PremiumButton } from './components/ui/PremiumButton';
 import { RotationRing } from './components/features/RotationRing';
@@ -12,6 +12,7 @@ import { WalletMenu } from './components/layout/WalletMenu';
 import { NotificationPanel } from './components/features/NotificationPanel';
 import { PodChat } from './components/features/PodChat';
 import { WalletSelector } from './components/ui/WalletSelector';
+import { CreationWizard } from './components/features/CreationWizard';
 
 // 1. App State
 interface AppState {
@@ -22,6 +23,8 @@ interface AppState {
   isWalletMenuOpen: boolean;
   isNotificationsOpen: boolean;
   isWalletSelectorOpen: boolean;
+  isWizardOpen: boolean;
+  wizardStep: number;
 }
 
 const state: AppState = {
@@ -32,6 +35,8 @@ const state: AppState = {
   isWalletMenuOpen: false,
   isNotificationsOpen: false,
   isWalletSelectorOpen: false,
+  isWizardOpen: false,
+  wizardStep: 1,
 };
 
 // 2. Router
@@ -41,6 +46,7 @@ function handleRoute() {
   state.isWalletMenuOpen = false;
   state.isNotificationsOpen = false;
   state.isWalletSelectorOpen = false;
+  state.isWizardOpen = false;
   renderApp();
 }
 
@@ -95,6 +101,39 @@ function closeSheet() {
   renderApp();
 }
 
+function openWizard() {
+  state.isWizardOpen = true;
+  state.wizardStep = 1;
+  renderApp();
+}
+
+function closeWizard() {
+  state.isWizardOpen = false;
+  renderApp();
+}
+
+function wizardNext() {
+  if (state.wizardStep < 4) {
+    state.wizardStep++;
+    renderApp();
+  } else {
+    // Launch Transaction Logic
+    launchPod();
+  }
+}
+
+function wizardPrev() {
+  if (state.wizardStep > 1) {
+    state.wizardStep--;
+    renderApp();
+  }
+}
+
+function launchPod() {
+  console.log('Launching Pod Transaction...');
+  // Logic from Track B will go here
+}
+
 function toggleWalletMenu() {
   state.isWalletMenuOpen = !state.isWalletMenuOpen;
   state.isNotificationsOpen = false;
@@ -134,6 +173,7 @@ function getPageContent() {
                 <p class="text-white/40">Secure, trustless, and community-driven savings loops. Start your journey today.</p>
                 <div class="pt-4 flex justify-center gap-4">
                   ${PremiumButton({ id: 'cta-browse', label: 'Browse Pods', variant: 'primary' })}
+                  ${PremiumButton({ id: 'cta-create', label: 'Launch New Pod', variant: 'outline' })}
                 </div>
              </div>
           </div>
@@ -174,8 +214,8 @@ function getPageContent() {
                 <div class="text-sm text-white/20 uppercase font-black tracking-[0.2em]">Live Round Statistics</div>
                 <div class="text-5xl font-black font-outfit text-white">4 / 10</div>
                 <div class="flex items-center gap-4 text-emerald-400 font-bold justify-center">
-                  <span>Current Pot: 12,000 USDC</span>
-                  <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+                   <span>Current Pot: 12,000 USDC</span>
+                   <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
                 </div>
               </div>
               <div class="mt-12">
@@ -223,14 +263,11 @@ function getPageContent() {
             <div class="glass p-12 rounded-[48px] flex flex-col items-center">
                <div class="text-6xl font-black font-outfit text-white mb-2">94</div>
                <div class="text-xs text-white/40 uppercase font-black mb-4 tracking-widest">Reputation Score</div>
-               <div class="flex gap-2">
-                  ${Array(5).fill(0).map(() => `<span class="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_8px_rgba(16,185,129,0.6)]"></span>`).join('')}
-               </div>
             </div>
           </div>
 
-          <div class="glass p-8 rounded-3xl space-y-6">
-             <div class="text-xs text-white/20 uppercase font-black">Connected Wallet Information</div>
+          <div class="glass p-8 rounded-3xl space-y-4">
+             <div class="text-xs text-white/20 uppercase font-black">Persistence Token</div>
              <div class="flex items-center gap-4 bg-white/5 p-4 rounded-xl border border-white/5">
                 <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-emerald-500 to-emerald-300"></div>
                 <div class="flex-1 font-mono font-bold text-white select-all break-all overflow-hidden text-ellipsis">${state.address}</div>
@@ -286,7 +323,7 @@ function renderApp() {
 
   mount('main-content', getPageContent());
 
-  // Overlays (Selector, Sheet)
+  // Overlays
   const appContainer = document.getElementById('app');
   let overlayMount = document.getElementById('overlay-mount');
   if (!overlayMount) {
@@ -301,10 +338,16 @@ function renderApp() {
       onSelect: handleWalletSelection, 
       onClose: closeWalletSelector 
     })}
+    ${CreationWizard({ 
+      step: state.wizardStep, 
+      isOpen: state.isWizardOpen, 
+      onNext: wizardNext, 
+      onPrev: wizardPrev, 
+      onClose: closeWizard 
+    })}
     <div id="sheet-mount"></div>
   `);
 
-  // Sheet Rendering
   mount('sheet-mount', SlidingSheet({
     title: state.selectedPod?.name || 'Pod Details',
     isOpen: state.isSheetOpen,
@@ -325,7 +368,7 @@ function renderApp() {
            </div>
         </div>
         ${SlotGrid({ slots: 10, occupiedCount: 4 })}
-        <div class="pt-8 border-t border-white/5 font-inter">
+        <div class="pt-8 border-t border-white/5">
            ${PodChat()}
         </div>
       </div>
@@ -338,31 +381,31 @@ function renderApp() {
   } else {
     document.getElementById('wallet-trigger')?.addEventListener('click', toggleWalletMenu);
     document.getElementById('menu-disconnect')?.addEventListener('click', handleDisconnect);
-    document.getElementById('wallet-menu-overlay')?.addEventListener('click', () => {
-      state.isWalletMenuOpen = false;
-      renderApp();
-    });
+    document.getElementById('wallet-menu-overlay')?.addEventListener('click', () => { state.isWalletMenuOpen = false; renderApp(); });
   }
 
-  // Selector Listeners
+  // Wizard Listeners
+  if (state.isWizardOpen) {
+    document.getElementById('wizard-next')?.addEventListener('click', wizardNext);
+    document.getElementById('wizard-prev')?.addEventListener('click', wizardPrev);
+    document.getElementById('close-wizard')?.addEventListener('click', closeWizard);
+    document.getElementById('wizard-overlay')?.addEventListener('click', (e) => { if (e.target === e.currentTarget) closeWizard(); });
+  }
+
   if (state.isWalletSelectorOpen) {
     document.getElementById('close-selector')?.addEventListener('click', closeWalletSelector);
-    document.getElementById('selector-overlay')?.addEventListener('click', (e) => {
-       if (e.target === e.currentTarget) closeWalletSelector();
-    });
+    document.getElementById('selector-overlay')?.addEventListener('click', (e) => { if (e.target === e.currentTarget) closeWalletSelector(); });
     getDetectedWallets().forEach(w => {
        document.getElementById(`wallet-${w.id}`)?.addEventListener('click', () => handleWalletSelection(w.id));
     });
   }
   
   document.getElementById('notif-btn')?.addEventListener('click', toggleNotifications);
-  document.getElementById('notif-overlay')?.addEventListener('click', () => {
-    state.isNotificationsOpen = false;
-    renderApp();
-  });
-  
+  document.getElementById('notif-overlay')?.addEventListener('click', () => { state.isNotificationsOpen = false; renderApp(); });
   document.getElementById('close-sheet')?.addEventListener('click', closeSheet);
+  
   document.getElementById('cta-browse')?.addEventListener('click', () => window.location.hash = '#browse');
+  document.getElementById('cta-create')?.addEventListener('click', openWizard);
   
   document.querySelectorAll('[id^="join-"]').forEach(btn => {
      btn.addEventListener('click', (e) => {
@@ -372,7 +415,26 @@ function renderApp() {
   });
 }
 
-// 6. Initialization
+// 6. Persistence & Discovery Watcher
 window.addEventListener('hashchange', handleRoute);
-renderApp();
-console.log('Universal ROSCA Experience v10.0 Initialized');
+window.addEventListener('wallet-standard:register-wallet', () => {
+   if (state.isWalletSelectorOpen) renderApp();
+});
+
+async function initSession() {
+  const savedId = await getSavedWalletId();
+  if (savedId) {
+    try {
+      const address = await connectToWallet(savedId, true);
+      state.address = address;
+      renderApp();
+    } catch (e) {
+      renderApp();
+    }
+  } else {
+    renderApp();
+  }
+}
+
+initSession();
+console.log('Infinite Rotation Universe v13.0 Initialized');

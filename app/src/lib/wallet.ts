@@ -7,6 +7,8 @@ const APP_IDENTITY = {
   icon: 'https://solana.com/favicon.ico',
 };
 
+const STORAGE_KEY = 'rosca_preferred_wallet';
+
 export const ADMIN_WALLETS = [
   '8Dhqcd2a1GW4CKHwGLsqARqyXAozD3Y4riinDSEqrfCN',
   'FeeN33wmSuNCZAtMrHce9Hx3qdbQQDop5WMPZhreyr4S',
@@ -18,62 +20,133 @@ export interface DetectedWallet {
   name: string;
   icon: string;
   adapter: any;
+  isStandard?: boolean;
 }
 
 export function isMobile(): boolean {
   return /Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || (window.innerWidth <= 768 && 'ontouchstart' in window);
 }
 
+/**
+ * Aggressive Discovery Scanner (2026 Elite Version)
+ * Scans Standard Registry + Every known legacy injection path.
+ */
 export function getDetectedWallets(): DetectedWallet[] {
-  const wallets: DetectedWallet[] = [];
+  const wallets: Map<string, DetectedWallet> = new Map();
   const w = window as any;
 
-  if (w.phantom?.solana) wallets.push({ id: 'phantom', name: 'Phantom', icon: 'https://phantom.app/favicon.ico', adapter: w.phantom.solana });
-  if (w.solflare?.solana) wallets.push({ id: 'solflare', name: 'Solflare', icon: 'https://solflare.com/favicon.ico', adapter: w.solflare.solana });
-  if (w.trustwallet?.solana) wallets.push({ id: 'trust', name: 'Trust Wallet', icon: 'https://trustwallet.com/favicon.ico', adapter: w.trustwallet.solana });
-  if (w.backpack?.solana) wallets.push({ id: 'backpack', name: 'Backpack', icon: 'https://backpack.app/favicon.ico', adapter: w.backpack.solana });
-  
-  // Standard Injected
-  if (w.solana && !wallets.find(x => x.adapter === w.solana)) {
-    wallets.push({ id: 'injected', name: 'Browser Wallet', icon: 'https://solana.com/favicon.ico', adapter: w.solana });
+  console.group('🔍 ROSCA Wallet Discovery');
+
+  // 1. Modern 'Wallet Standard' Registry (window.solana?.wallets)
+  if (w.solana?.wallets && Array.isArray(w.solana.wallets)) {
+    w.solana.wallets.forEach((wallet: any) => {
+      const id = wallet.name.toLowerCase().replace(/\s+/g, '-');
+      console.log(`[Standard] Found: ${wallet.name}`);
+      wallets.set(id, {
+        id,
+        name: wallet.name,
+        icon: wallet.icon || 'https://solana.com/favicon.ico',
+        adapter: wallet,
+        isStandard: true
+      });
+    });
   }
 
-  return wallets;
+  // 2. High-Compatibility Scanning for all known Solana Extensions
+  // Using jsDelivr for SVGs to bypass GitHub MIME type blocking
+  const knownProviders = [
+    { id: 'phantom', name: 'Phantom', key: 'phantom', icon: 'https://cdn.jsdelivr.net/gh/solana-labs/wallet-adapter@master/packages/wallets/phantom/src/phantom.svg' },
+    { id: 'solflare', name: 'Solflare', key: 'solflare', icon: 'https://cdn.jsdelivr.net/gh/solana-labs/wallet-adapter@master/packages/wallets/solflare/src/solflare.svg' },
+    { id: 'backpack', name: 'Backpack', key: 'backpack', icon: 'https://backpack.app/favicon.ico' },
+    { id: 'trust', name: 'Trust Wallet', key: 'trustwallet', icon: 'https://trustwallet.com/favicon.ico' },
+    { id: 'glow', name: 'Glow', key: 'glow', icon: 'https://glow.app/favicon.ico' },
+    { id: 'brave', name: 'Brave Wallet', key: 'braveSolana', icon: 'https://brave.com/favicon.ico' },
+    { id: 'okx', name: 'OKX Wallet', key: 'okxwallet', icon: 'https://static.okx.com/cdn/assets/imgs/221/9E4C4B52C32D2833.png' }
+  ];
+
+  knownProviders.forEach(p => {
+    // Check direct window property (e.g. window.solflare)
+    const provider = w[p.key]?.solana || w[p.key];
+    if (provider && (provider.isPhantom || provider.isSolflare || provider.connect) && !wallets.has(p.id)) {
+      console.log(`[Legacy/Injected] Found: ${p.name}`);
+      wallets.set(p.id, {
+        id: p.id,
+        name: p.name,
+        icon: p.icon,
+        adapter: provider
+      });
+    }
+  });
+
+  // 3. The fallback for window.solana
+  if (w.solana && !wallets.has('injected') && wallets.size === 0) {
+    console.log('[Fallback] Found generic window.solana');
+    wallets.set('injected', {
+      id: 'injected',
+      name: 'Browser Wallet',
+      icon: 'https://solana.com/favicon.ico',
+      adapter: w.solana
+    });
+  }
+
+  console.groupEnd();
+  return Array.from(wallets.values());
 }
 
-export async function connectToWallet(id: string): Promise<string> {
-  // Mobile check using the new refined function to avoid Desktop MWA leaks
+export async function connectToWallet(id: string, isAuto = false): Promise<string> {
   if (isMobile()) {
-    try {
-      return await transact(async (wallet: any) => {
-        const { accounts } = await wallet.authorize({ cluster: 'devnet', identity: APP_IDENTITY });
-        return accounts[0].address;
-      });
-    } catch (err) {
-      console.error('MWA Error', err);
-      throw err;
-    }
+    return await transact(async (wallet: any) => {
+      const { accounts } = await wallet.authorize({ cluster: 'devnet', identity: APP_IDENTITY });
+      const addr = accounts?.[0]?.address;
+      if (!addr) throw new Error('No accounts found');
+      localStorage.setItem(STORAGE_KEY, 'mwa');
+      return addr;
+    });
   }
 
   const wallets = getDetectedWallets();
   const target = wallets.find(w => w.id === id);
 
-  if (!target) throw new Error(`${id} wallet not detected.`);
+  if (!target) {
+    if (isAuto) throw new Error('Refresh failed');
+    throw new Error(`${id} wallet not detected.`);
+  }
 
   try {
-    const resp = await target.adapter.connect();
-    return resp.publicKey.toString();
+    let publicKey: string | null = null;
+    if (target.isStandard && typeof target.adapter.connect === 'function') {
+      await target.adapter.connect();
+      publicKey = target.adapter.publicKey?.toString() || null;
+    } else {
+      const resp = await target.adapter.connect();
+      // Phantom/Solflare standard response usually contains publicKey
+      publicKey = resp?.publicKey?.toString() || target.adapter.publicKey?.toString() || null;
+    }
+
+    if (!publicKey) {
+      throw new Error('Could not retrieve public key from wallet');
+    }
+
+    localStorage.setItem(STORAGE_KEY, id);
+    return publicKey;
   } catch (err: any) {
-    if (err.message?.includes('User rejected')) throw new Error('Connection cancelled by user.');
+    if (err.message?.includes('User rejected')) throw new Error('Connection cancelled.');
     throw err;
   }
+}
+
+export async function getSavedWalletId(): Promise<string | null> {
+  return localStorage.getItem(STORAGE_KEY);
 }
 
 export async function disconnectWallet(): Promise<void> {
   const wallets = getDetectedWallets();
   for (const w of wallets) {
-    if (w.adapter?.disconnect) await w.adapter.disconnect();
+    if (w.adapter?.disconnect) {
+      try { await w.adapter.disconnect(); } catch (e) {}
+    }
   }
+  localStorage.removeItem(STORAGE_KEY);
 }
 
 export function isAuthorizedAdmin(address: string | null): boolean {
