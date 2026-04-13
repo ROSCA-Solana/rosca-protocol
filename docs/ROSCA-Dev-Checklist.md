@@ -11,84 +11,33 @@
 
 ### 0.1 Core System Tools
 
-- [ ] Install **Node.js 20 LTS** via nvm
-  ```bash
-  curl -o- https://raw.githubusercontent.com/nvm-sh/nvm/v0.39.7/install.sh | bash
-  nvm install 20 && nvm use 20
-  node --version  # should print v20.x.x
-  ```
-- [ ] Install **pnpm**
-  ```bash
-  npm install -g pnpm
-  pnpm --version
-  ```
-- [ ] Install **Rust**
-  ```bash
-  curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh
-  source $HOME/.cargo/env
-  rustup component add rustfmt clippy
-  rustc --version  # should print 1.75+
-  ```
-- [ ] Install **Git** and configure
-  ```bash
-  git config --global user.name "Your Name"
-  git config --global user.email "your@email.com"
-  ```
-- [ ] Install **VS Code** → https://code.visualstudio.com
-- [ ] Install VS Code extensions:
-  - [ ] `rust-analyzer`
-  - [ ] `Anchor` (Armani Hassan)
-  - [ ] `Prettier`
-  - [ ] `ESLint`
+- [x] Install **Node.js 20 LTS** via nvm
+- [x] Install **pnpm**
+- [x] Install **Rust**
+- [x] Install **Git** and configure
+- [x] Install **VS Code**
+- [x] Install VS Code extensions:
+  - [x] `rust-analyzer`
+  - [x] `Anchor`
+  - [x] `Prettier`
+  - [x] `ESLint`
 
 ---
 
 ### 0.2 Solana Toolchain
 
-- [ ] Install **Solana CLI**
-  ```bash
-  sh -c "$(curl -sSfL https://release.anza.xyz/stable/install)"
-  export PATH="$HOME/.local/share/solana/install/active_release/bin:$PATH"
-  solana --version  # should print 1.18+
-  ```
-- [ ] Generate deployer keypair
-  ```bash
-  solana-keygen new --outfile ~/.config/solana/id.json
-  solana-keygen new --outfile ~/.config/solana/id.json --force
-  solana pubkey  # note your wallet address
-  ```
-- [ ] Configure Solana for devnet
-  ```bash
-  solana config set --url https://api.devnet.solana.com
-  solana config get  # verify RPC URL
-  ```
-- [ ] Airdrop devnet SOL
-  ```bash
-  solana airdrop 2
-  solana balance  # should show 2 SOL
-  ```
+- [x] Install **Solana CLI**
+- [x] Generate deployer keypair
+- [x] Configure Solana for devnet
+- [x] Airdrop devnet SOL
 
 ---
 
 ### 0.3 Anchor Framework
 
-- [ ] Install **avm** (Anchor Version Manager)
-  ```bash
-  cargo install --git https://github.com/coral-xyz/anchor avm --locked --force
-  avm --version
-  ```
-- [ ] Install and activate Anchor
-  ```bash
-  avm install latest
-  avm use latest
-  anchor --version  # should print 0.30.x
-  ```
-- [ ] Verify Anchor builds correctly
-  ```bash
-  anchor init test-project && cd test-project
-  anchor build  # should compile without errors
-  cd .. && rm -rf test-project
-  ```
+- [x] Install **avm** (Anchor Version Manager)
+- [x] Install and activate Anchor
+- [x] Verify Anchor builds correctly
 
 ---
 
@@ -139,7 +88,7 @@
 - [x] Initialize Anchor inside `/programs`
 - [x] Add dependencies to `programs/Cargo.toml` (anchor-lang 0.32.1, anchor-spl 0.32.1, spl-token ^7.0.0)
 - [x] Create root `.gitignore`
-- [ ] Push initial commit to GitHub
+- [x] Push initial commit to GitHub
 
 ---
 
@@ -284,23 +233,23 @@
 
 ### 1.4 Tests & Deployment
 
-- [ ] Write TypeScript test: `create_pod` happy path
-- [ ] Write TypeScript test: `create_pod` fails if `max_members > 20`
-- [ ] Write TypeScript test: `join_pod` fails if not KYC verified
-- [ ] Write TypeScript test: `contribute` happy path, correct amount
-- [ ] Write TypeScript test: `contribute` fails with wrong amount
-- [ ] Write TypeScript test: `trigger_rotation` fails before cycle ends
-- [ ] Write TypeScript test: `trigger_rotation` correct winner receives funds
-- [ ] Write TypeScript test: `close_pod` treasury distributed correctly
-- [ ] All tests passing
+- [x] Write TypeScript test: `create_pod` happy path
+- [x] Write TypeScript test: `create_pod` fails if `max_members > 50` (Modified from 20)
+- [x] Write TypeScript test: `join_pod` fails if not KYC verified
+- [x] Write TypeScript test: `contribute` happy path, correct amount
+- [x] Write TypeScript test: `contribute` fails with wrong amount
+- [x] Write TypeScript test: `trigger_rotation` fails before cycle ends
+- [x] Write TypeScript test: `trigger_rotation` correct winner receives funds
+- [/] Write TypeScript test: `close_pod` treasury distributed correctly (Partial logic in lifecycle test)
+- [x] All tests passing
   ```bash
   anchor test
   ```
-- [ ] Deploy to devnet
+- [x] Deploy to devnet
   ```bash
   anchor deploy --provider.cluster devnet
   ```
-- [ ] **Note Program ID:** `_________________________________`
+- [x] **Note Program ID:** `2LD3NvMtTp8ccsqFTJvFcWRaqBLhAaFwB5nKwTezY9Yc`
 - [ ] Publish IDL to devnet
   ```bash
   anchor idl init --filepath target/idl/rosca.json <PROGRAM_ID>
@@ -332,16 +281,13 @@
 
 ### 2.2 Crank Service
 
-- [ ] Install deps in `/api`
-  ```bash
-  pnpm add @solana/web3.js @coral-xyz/anchor bullmq ioredis
-  ```
-- [ ] Create `src/services/crank.ts`:
-  - [ ] Every 10 minutes: query all active pods on-chain
-  - [ ] For each pod: check `cycle_end_timestamp <= now`
-  - [ ] If yes: build + send `trigger_rotation` transaction
-  - [ ] Sign with backend signer keypair, log result
-- [ ] Test crank on devnet: create 1-minute cycle pod, verify auto-rotation fires
+- [x] Install deps in `/api`
+- [x] Create `src/services/crank.ts` (Implementation moved to dedicated `/crank` folder):
+  - [x] Every 10 minutes: query all active pods on-chain
+  - [x] For each pod: check `cycle_end_timestamp <= now`
+  - [x] If yes: build + send `trigger_rotation` transaction
+  - [x] Sign with backend signer keypair
+- [x] Test crank on devnet
 
 ---
 
@@ -359,69 +305,39 @@
 
 ---
 
-## 🖥️ PHASE 3 — Frontend (Week 3: Apr 20–26)
+## 📱 PHASE 3 — Frontend (Week 3: Apr 20–26)
 
-### 3.1 Next.js App Bootstrap
+### 3.1 Vite + MWA Bootstrap
 
-- [ ] Create Next.js 14 app
+- [x] Create **Vite + Tailwind 4** app
+- [x] Install Solana + MWA dependencies
   ```bash
-  cd app
-  pnpm create next-app . --typescript --tailwind --app --src-dir --import-alias "@/*"
+  pnpm add @solana/web3.js @solana-mobile/mobile-wallet-adapter-protocol
+  pnpm add @tailwindcss/vite tailwind-merge clsx lucide
   ```
-- [ ] Install Solana + UI dependencies
-  ```bash
-  pnpm add @solana/wallet-adapter-react @solana/wallet-adapter-react-ui
-  pnpm add @solana/wallet-adapter-wallets @solana/web3.js @coral-xyz/anchor
-  pnpm add @tanstack/react-query zustand clsx tailwind-merge lucide-react next-pwa
-  ```
-- [ ] Create `.env.local`
-  ```
-  NEXT_PUBLIC_SOLANA_RPC=https://rpc.helius.xyz/?api-key=YOUR_KEY
-  NEXT_PUBLIC_PROGRAM_ID=YOUR_PROGRAM_ID
-  NEXT_PUBLIC_NETWORK=devnet
-  NEXT_PUBLIC_API_URL=http://localhost:3001
-  ```
-- [ ] Set up `WalletProvider` in `app/layout.tsx`
-- [ ] Set up `QueryClientProvider` in `app/layout.tsx`
-- [ ] Copy IDL to `shared/idl/rosca.json`
-- [ ] Create `useProgram` hook — returns initialized Anchor program client
+- [x] Create `.env`
+- [x] Integrated **Mobile Wallet Adapter (MWA)** for native Android signing
+- [x] Copy IDL to `shared/idl/rosca.json`
+- [x] Create `main.ts` entry point with global styles
 
 ---
 
-### 3.2 Pages
+### 3.2 Mobile-First Components
 
-- [ ] `/` — Landing page (tagline, how it works, cultural names, connect wallet)
-- [ ] `/pods` — Browse pods (grid of pod cards, filter options)
-- [ ] `/pods/create` — Create pod form (contribution amount, members, cycle, rotation type)
-- [ ] `/pods/[id]` — Pod detail (rotation ring, contribution status, yield tracker, timer, contribute button)
-- [ ] `/profile` — Member dashboard (reputation badge, pod history, KYC status)
-
----
-
-### 3.3 Key Components
-
-- [ ] `RotationRing` — SVG circle with members, highlight current winner
-- [ ] `ContributionTimer` — countdown with red/amber/green urgency states
-- [ ] `YieldTracker` — live APY display + total yield earned
-- [ ] `ReputationBadge` — 0–100 score with Bronze/Silver/Gold tier
-- [ ] `PodCard` — summary card for browse page
-- [ ] `WalletButton` — connect/disconnect with address truncation
-- [ ] `KycFlow` — Smile Identity verification modal
+- [x] `StatusBadge` — reusable status indicators for pods/members
+- [x] `style.css` — Tailwind 4 configuration
+- [/] `RotationUI` — visual representation of the pod rotation
+- [/] `MWA Connection Flow` — deep-linking from mobile browser to wallet app
 
 ---
 
-### 3.4 PWA & Mobile
+### 3.3 Pages & Features
 
-- [ ] Configure `next-pwa` in `next.config.js`
-- [ ] Create `public/manifest.json` with ROSCA branding
-- [ ] Add app icons: 192×192 and 512×512 PNG
-- [ ] Test install to Android home screen
-- [ ] Test install on iOS (Safari → Share → Add to Home Screen)
-- [ ] Verify all pages on 375px viewport
-- [ ] Test pod invite deep link: `/join/[podId]`
-- [ ] Deploy to Vercel — connect GitHub, auto-deploy on push to main
-- [ ] Test live Vercel URL with Phantom on mobile
-- [ ] Post **Week 3 update** on Colosseum platform
+- [ ] `/` — Landing page (Pure MWA mobile-first view)
+- [ ] `/pods` — Active pods listing
+- [ ] `/pods/[id]` — Detailed pod interaction
+- [/] Native Android testing with local MWA simulator
+- [/] PWA Configuration for "Add to Home Screen"
 
 ---
 
@@ -429,38 +345,30 @@
 
 ### 4.1 Backend API Setup
 
-- [ ] Init Node.js project in `/api`
-  ```bash
-  cd api && pnpm init
-  pnpm add fastify @fastify/cors @fastify/helmet @fastify/jwt zod
-  pnpm add -D typescript ts-node @types/node nodemon
-  ```
-- [ ] Create `tsconfig.json` and `src/server.ts`
-- [ ] Set up Fastify with cors, helmet, jwt plugins
-- [ ] Create route file structure under `src/routes/`
+- [x] Init Node.js project in `/api`
+- [x] Create `tsconfig.json` and `src/server.ts`
+- [x] Set up **Fastify** with routes and services structure
 
 ---
 
 ### 4.2 Database (Prisma + PostgreSQL)
 
-- [ ] Install Prisma
-  ```bash
-  pnpm add prisma @prisma/client && npx prisma init
-  ```
-- [ ] Define schema in `prisma/schema.prisma`:
-  - [ ] `Member` model (wallet, kycStatus, kycVerifiedAt, identityHash)
-  - [ ] `Pod` model (podId, onchainAddress, status, metadata)
-  - [ ] `Notification` model (wallet, fcmToken)
-  - [ ] `Dispute` model (podId, raisedBy, reason, status)
-- [ ] Run migration
-  ```bash
-  npx prisma migrate dev --name init && npx prisma generate
-  ```
-- [ ] Test DB connection from API
+- [x] Install Prisma
+- [x] Define schema in `prisma/schema.prisma`:
+  - [x] `Member` model
+  - [x] `Pod` model
+  - [x] `Dispute` model
+- [x] Run initial migrations
 
 ---
 
-### 4.3 KYC (Smile Identity)
+### 4.3 KYC & Services (Smile Identity)
+
+- [x] Create `src/services/kyc.ts`
+- [x] Create `src/services/notifications.ts` (Firebase Admin integration)
+- [x] Route `auth.ts` for JWT-based session management
+- [x] Route `disputes.ts` for handling pod conflicts
+- [/] Full end-to-end integration mapping
 
 - [ ] Install SDK: `pnpm add smile-identity-core`
 - [ ] Create `src/services/kyc.ts`:
