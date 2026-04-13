@@ -10,6 +10,7 @@ import { kycRoutes } from "./kyc";
 import { podRoutes } from "./pods";
 import { memberRoutes } from "./members";
 import { notificationRoutes } from "./notifications";
+import { chatRoutes } from "./chat";
 import { webhookRoutes } from "./webhooks";
 import { disputeRoutes } from "./disputes";
 

@@ -8,7 +8,7 @@ const PROGRAM_ID = new PublicKey(idl.address);
 // Constants for testing on Devnet
 const TOKEN_PROGRAM_ID = new PublicKey('TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA');
 const ASSOCIATED_TOKEN_PROGRAM_ID = new PublicKey('ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL');
-const DEVNET_USDC_MINT = new PublicKey('4zMMCGSZzmq2UnMmihfNFbP6VvcUMp8F2C9R11LSCnRR'); // Official Circle Devnet USDC
+const DEVNET_USDC_MINT = new PublicKey('4zMMCGSZzmq2UnMmihfNFbP6VvcUMp8F2C9R11LSCnRR');
 const PROTOCOL_TREASURY = new PublicKey('8Dhqcd2a1GW4CKHwGLsqARqyXAozD3Y4riinDSEqrfCN');
 
 /**
@@ -83,7 +83,6 @@ export async function contributeToPod(provider: AnchorProvider, podAddress: stri
   const program = new Program(idl as any, provider);
   const podAccount = new PublicKey(podAddress);
 
-  // 1. Derive required accounts
   const [memberAccount] = PublicKey.findProgramAddressSync(
     [Buffer.from('member'), provider.wallet.publicKey.toBuffer()],
     program.programId
@@ -95,8 +94,6 @@ export async function contributeToPod(provider: AnchorProvider, podAddress: stri
   );
 
   const memberUsdcAccount = getATAAddress(provider.wallet.publicKey, DEVNET_USDC_MINT);
-
-  console.log('Contributing to Pod:', { podAddress, vault: vault.toString(), memberATA: memberUsdcAccount.toString() });
 
   try {
     const tx = await program.methods
@@ -110,10 +107,69 @@ export async function contributeToPod(provider: AnchorProvider, podAddress: stri
         tokenProgram: TOKEN_PROGRAM_ID,
       })
       .rpc();
-
     return tx;
   } catch (err) {
     console.error('On-chain contribution failed:', err);
+    throw err;
+  }
+}
+
+export async function triggerPodRotation(provider: AnchorProvider, podAddress: string) {
+  const program = new Program(idl as any, provider);
+  const podPubkey = new PublicKey(podAddress);
+
+  try {
+    // 1. Fetch Pod Data to identify the winner
+    const podData = await program.account.podAccount.fetch(podPubkey);
+    
+    // 2. Identify the winner for the CURRENT round
+    // rotation_order tracks the payout order
+    const winner = podData.rotationOrder[podData.rotationIndex];
+    if (!winner) throw new Error('No winner found for this slot');
+
+    // 3. Derive necessary accounts
+    const winnerUsdcAccount = getATAAddress(winner, DEVNET_USDC_MINT);
+    const [vault] = PublicKey.findProgramAddressSync(
+      [Buffer.from('vault'), podPubkey.toBuffer()],
+      program.programId
+    );
+
+    console.log('Triggering Rotation:', { podAddress, winner: winner.toString(), winnerATA: winnerUsdcAccount.toString() });
+
+    // 4. Execute instruction
+    const tx = await program.methods
+      .triggerRotation()
+      .accounts({
+        caller: provider.wallet.publicKey,
+        podAccount: podPubkey,
+        vault,
+        winnerUsdcAccount,
+        tokenProgram: TOKEN_PROGRAM_ID,
+      })
+      .rpc();
+
+    return tx;
+  } catch (err) {
+    console.error('On-chain rotation failed:', err);
+    throw err;
+  }
+}
+
+export async function fetchAllMembers(provider: AnchorProvider) {
+  const program = new Program(idl as any, provider);
+  try {
+    // Fetch all MemberAccount instances from the blockchain
+    const members = await program.account.memberAccount.all();
+    return members.map(m => ({
+      wallet: m.account.wallet.toString(),
+      kycVerified: m.account.kycVerified,
+      reputationScore: m.account.reputationScore,
+      contributionCount: m.account.contributionCount,
+      missedCount: m.account.missedCount,
+      podsCompleted: m.account.podsCompleted
+    })).sort((a, b) => b.reputationScore - a.reputationScore);
+  } catch (err) {
+    console.error('Fetch members failed:', err);
     throw err;
   }
 }
@@ -134,7 +190,7 @@ export async function joinPod(provider: AnchorProvider, podAddress: string, pref
         member: provider.wallet.publicKey,
         podAccount,
         memberAccount,
-        protocolTreasury: PROTOCOL_TREASURY,
+        protocol_treasury: PROTOCOL_TREASURY,
         systemProgram: SystemProgram.programId,
       })
       .rpc();
@@ -155,11 +211,8 @@ export async function updateKycOnChain(provider: AnchorProvider, memberWallet: s
     program.programId
   );
 
-  // identityHash must be exactly 32 bytes for the [u8; 32] in Rust
   const hashArray = Array.from(new Uint8Array(identityHash).slice(0, 32));
-  if (hashArray.length < 32) {
-    while (hashArray.length < 32) hashArray.push(0);
-  }
+  while (hashArray.length < 32) hashArray.push(0);
 
   try {
     const tx = await program.methods
@@ -173,6 +226,33 @@ export async function updateKycOnChain(provider: AnchorProvider, memberWallet: s
     return tx;
   } catch (err) {
     console.error('On-chain KYC update failed:', err);
+    throw err;
+  }
+}
+
+export async function slashMemberOnChain(provider: AnchorProvider, podAddress: string, memberWallet: string) {
+  const program = new Program(idl as any, provider);
+  const podPubkey = new PublicKey(podAddress);
+  const memberPubkey = new PublicKey(memberWallet);
+
+  const [memberAccount] = PublicKey.findProgramAddressSync(
+    [Buffer.from('member'), memberPubkey.toBuffer()],
+    program.programId
+  );
+
+  try {
+    const tx = await program.methods
+      .slashMember()
+      .accounts({
+        caller: provider.wallet.publicKey,
+        podAccount: podPubkey,
+        memberAccount,
+      })
+      .rpc();
+
+    return tx;
+  } catch (err) {
+    console.error('On-chain slashing failed:', err);
     throw err;
   }
 }

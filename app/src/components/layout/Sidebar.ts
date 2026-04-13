@@ -6,6 +6,7 @@ export function Sidebar({ address }: { address: string | null }) {
     { label: 'Explorer', id: 'home', icon: 'LayoutGrid' },
     { label: 'Browse Pods', id: 'browse', icon: 'Compass' },
     { label: 'My Activity', id: 'dashboard', icon: 'UserCircle' },
+    { label: 'Leaderboard', id: 'leaderboard', icon: 'Medal' },
     { label: 'Governance', id: 'governance', icon: 'Cpu' },
   ];
 

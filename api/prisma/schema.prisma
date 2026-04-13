@@ -164,3 +164,21 @@ model Dispute {
   @@index([status])
   @@index([createdAt])
 }
+
+// =============================================================================
+// Chat — pod-specific communication
+// =============================================================================
+
+/// Persistent chat history for pods.
+model ChatMessage {
+  id        String   @id @default(uuid())
+  podId     String
+  wallet    String   // sender wallet
+  text      String
+  timestamp DateTime @default(now())
+
+  pod Pod @relation(fields: [podId], references: [podId])
+
+  @@index([podId])
+  @@index([timestamp])
+}
