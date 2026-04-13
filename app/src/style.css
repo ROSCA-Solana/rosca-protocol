@@ -25,9 +25,36 @@
     border: 1px solid rgba(16, 185, 129, 0.1);
   }
 
-  .text-glow {
-    text-shadow: 0 0 15px rgba(245, 158, 11, 0.4);
+  .grid-glow {
+    background-image: 
+      linear-gradient(rgba(16, 185, 129, 0.05) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(16, 185, 129, 0.05) 1px, transparent 1px);
+    background-size: 40px 40px;
   }
+
+  .text-glow {
+    text-shadow: 0 0 20px rgba(16, 185, 129, 0.4);
+  }
+
+  .animate-float {
+    animation: float 8s ease-in-out infinite;
+  }
+
+  .animate-shimmer {
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.05), transparent);
+    background-size: 200% 100%;
+    animation: shimmer 3s infinite;
+  }
+}
+
+@keyframes float {
+  0%, 100% { transform: translateY(0) rotate(0); }
+  50% { transform: translateY(-30px) rotate(1deg); }
+}
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
 }
 
 body {
@@ -36,7 +63,6 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 
-/* Page Transitions */
 main {
   animation: fadeIn 0.4s ease-out;
 }

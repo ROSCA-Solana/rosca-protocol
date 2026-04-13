@@ -6,7 +6,7 @@ export function WalletMenu({ address, isOpen, onClose, onDisconnect }: { address
 
   return `
     <div id="wallet-menu-overlay" class="fixed inset-0 z-50"></div>
-    <div class="absolute right-0 top-full mt-4 w-72 glass p-6 rounded-3xl border-white/10 shadow-2xl animate-in fade-in zoom-in-95 duration-200 z-[60]">
+    <div class="fixed right-8 top-24 w-72 glass p-6 rounded-3xl border-white/10 shadow-2xl animate-in fade-in zoom-in-95 duration-200 z-[60]">
       <div class="flex flex-col items-center text-center space-y-4 mb-6 pt-2">
         <div class="w-16 h-16 rounded-full bg-gradient-to-tr from-emerald-500 to-emerald-300 p-1">
           <div class="w-full h-full rounded-full bg-[#020617] flex items-center justify-center">

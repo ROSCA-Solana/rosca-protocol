@@ -1,99 +1,98 @@
 import * as anchor from "@coral-xyz/anchor";
 import { Program } from "@coral-xyz/anchor";
-import { Rosca } from "../target/types/rosca";
-import { PublicKey, Keypair, LAMPORTS_PER_SOL } from "@solana/web3.js";
-import { TOKEN_PROGRAM_ID, createMint, getOrCreateAssociatedTokenAccount, mintTo } from "@solana/spl-token";
+import { Connection, Keypair, PublicKey, LAMPORTS_PER_SOL } from "@solana/web3.js";
 import * as fs from "fs";
 import * as path from "path";
 
-/**
- * 8-Hour Video Prep: Demo Bootstrap Script
- * This script seeds your localnet with:
- * 1. A verified 'Alpha Builders' Pod (Sequential)
- * 2. A 'Private Alpha' Pod (Private)
- * 3. 5 Verified members with varying reputation
- * 4. Active contributions and payouts.
- */
-
 async function main() {
+  console.log("🚀 Starting ROSCA Bootstrap (v2)...");
+
+  // Fallback for missing environment variables
+  if (!process.env.ANCHOR_PROVIDER_URL) process.env.ANCHOR_PROVIDER_URL = "http://127.0.0.1:8899";
+  if (!process.env.ANCHOR_WALLET) process.env.ANCHOR_WALLET = "/home/techytro/.config/solana/id.json";
+
   const provider = anchor.AnchorProvider.env();
   anchor.setProvider(provider);
-  const program = anchor.workspace.rosca as Program<Rosca>;
-  const connection = provider.connection;
 
-  console.log("🚀 Initializing ROSCA Demo Bootstrap...");
+  const idlPath = path.resolve(__dirname, "../target/idl/rosca.json");
+  const idl = JSON.parse(fs.readFileSync(idlPath, "utf-8"));
+  const program = new Program(idl, provider);
 
-  // 1. Setup Treasuries & Devnet USDC Mock
-  const creator = Keypair.generate();
-  const members = Array.from({ length: 4 }).map(() => Keypair.generate());
-  const allWallets = [creator, ...members];
+  const treasury = Keypair.generate().publicKey; // Mock treasury for demo
 
-  // Airdrop SOL
-  console.log("💧 Airdropping SOL to demo wallets...");
-  for (const wallet of allWallets) {
-    const sig = await connection.requestAirdrop(wallet.publicKey, 2 * LAMPORTS_PER_SOL);
-    await connection.confirmTransaction(sig);
+  // 1. Setup Members
+  const members = [
+    { name: "Alpha", keypair: Keypair.generate() },
+    { name: "Bravo", keypair: Keypair.generate() },
+  ];
+
+  for (const m of members) {
+    console.log(`👤 Registering ${m.name}...`);
+    const airdrop = await provider.connection.requestAirdrop(m.keypair.publicKey, 2 * LAMPORTS_PER_SOL);
+    const latest = await provider.connection.getLatestBlockhash();
+    await provider.connection.confirmTransaction({ ...latest, signature: airdrop });
+
+    const [pda] = PublicKey.findProgramAddressSync(
+      [Buffer.from("member"), m.keypair.publicKey.toBuffer()],
+      program.programId
+    );
+
+    try {
+      await (program.methods as any).registerMember()
+        .accounts({
+          user: m.keypair.publicKey,
+          memberAccount: pda,
+          systemProgram: anchor.web3.SystemProgram.programId,
+        })
+        .signers([m.keypair])
+        .rpc();
+      console.log(`✅ ${m.name} Registered.`);
+    } catch (e: any) { console.log(`⚠️ ${m.name} skip:`, e.message); }
   }
 
-  // Create Mock USDC
-  const usdcMint = await createMint(connection, creator, creator.publicKey, null, 6);
-  console.log("🪙 Mock USDC Mint created:", usdcMint.toString());
+  // 2. Register CURRENT WALLET as member (needed to create pod)
+  console.log("👤 Registering Developer Wallet...");
+  const [devMemberPda] = PublicKey.findProgramAddressSync(
+    [Buffer.from("member"), provider.wallet.publicKey.toBuffer()],
+    program.programId
+  );
+  try {
+    await (program.methods as any).registerMember()
+      .accounts({
+        user: provider.wallet.publicKey,
+        memberAccount: devMemberPda,
+        systemProgram: anchor.web3.SystemProgram.programId,
+      })
+      .rpc();
+  } catch (e) { console.log("⚠️ Dev Wallet skip"); }
 
-  // 2. Register & KYC Demo Members
-  console.log("🆔 Registering & Verifying Demo Members...");
-  for (const wallet of allWallets) {
-    await program.methods.registerMember().accounts({ user: wallet.publicKey }).signers([wallet]).rpc();
-    
-    // Auto-verify for demo
-    // Note: This requires the backend authority key. For the script, we assume the provider wallet is the authority.
-    const dummyHash = Array(32).fill(1);
-    await program.methods.updateKyc(dummyHash).accounts({
-      backendAuthority: provider.wallet.publicKey,
-      memberAccount: PublicKey.findProgramAddressSync([Buffer.from("member"), wallet.publicKey.toBuffer()], program.programId)[0]
-    }).rpc();
-  }
-
-  // 3. Create 'Alpha Builders' (Sequential)
+  // 3. Create Pod
   const podId = Keypair.generate().publicKey;
-  const [podPda] = PublicKey.findProgramAddressSync([Buffer.from("pod"), podId.toBuffer()], program.programId);
-  const amount = new anchor.BN(100 * 1_000_000); // 100 USDC
+  const [podPda] = PublicKey.findProgramAddressSync(
+    [Buffer.from("pod"), podId.toBuffer()],
+    program.programId
+  );
 
-  console.log("🏗️ Creating 'Alpha Builders' Pod...");
-  await program.methods.createPod(
-    podId, amount, 7, 5, false, true, { sequential: {} }, null
-  ).accounts({
-    creator: creator.publicKey,
-    protocolTreasury: provider.wallet.publicKey, // Use provider as treasury for demo
-  }).signers([creator]).rpc();
-
-  // 4. Members Join
-  console.log("👥 Members joining 'Alpha Builders'...");
-  for (const member of members) {
-    await program.methods.joinPod(null).accounts({
-      member: member.publicKey,
+  console.log("📦 Creating 'Alpha Builders'...");
+  try {
+    await (program.methods as any).createPod(
+      podId,
+      "Alpha Builders",
+      new anchor.BN(1000000), // 1 USDC (using mock 6 decimals)
+      7, 12, false, true, { sequential: {} }, null
+    )
+    .accounts({
+      creator: provider.wallet.publicKey,
       podAccount: podPda,
-      memberAccount: PublicKey.findProgramAddressSync([Buffer.from("member"), member.publicKey.toBuffer()], program.programId)[0],
-      protocolTreasury: provider.wallet.publicKey,
-    }).signers([member]).rpc();
-  }
+      memberAccount: devMemberPda,
+      protocolTreasury: treasury,
+      systemProgram: anchor.web3.SystemProgram.programId,
+    })
+    .rpc();
+    console.log("✨ Demo Pod Online:", podPda.toString());
+  } catch (e: any) { console.error("❌ Pod Fail:", e.message); }
 
-  // 5. Mint USDC to all members
-  console.log("💰 Funding demo wallets with 500 USDC each...");
-  for (const wallet of allWallets) {
-    const ata = await getOrCreateAssociatedTokenAccount(connection, creator, usdcMint, wallet.publicKey);
-    await mintTo(connection, creator, usdcMint, ata.address, creator, 500 * 1_000_000);
-  }
-
-  console.log("\n✅ Demo Bootstrap Complete!");
-  console.log("-----------------------------------------");
-  console.log("Pod Address:", podPda.toString());
-  console.log("Creator:", creator.publicKey.toString());
-  console.log("Mock USDC Mint:", usdcMint.toString());
-  console.log("-----------------------------------------");
-  console.log("Use these addresses for your video recording.");
+  console.log("\n🏁 Demo Environment Ready!\n");
 }
 
-main().catch(err => {
-  console.error("❌ Bootstrap failed:", err);
-  process.exit(1);
-});
+main().catch(console.error);

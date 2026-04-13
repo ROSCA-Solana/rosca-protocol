@@ -3,6 +3,7 @@ import { PremiumButton } from '../ui/PremiumButton';
 
 interface PodData {
   name: string;
+  podId: string;
   contribution: string;
   cycle: string;
   members: string;
@@ -40,8 +41,14 @@ export function PodCard({ pod }: PodCardProps) {
         <div class="text-xs font-bold text-white/60">${pod.members} Joined</div>
       </div>
 
-      <div class="mt-8 opacity-0 group-hover:opacity-100 transition-opacity translate-y-2 group-hover:translate-y-0 duration-300">
-        ${PremiumButton({ id: `join-${pod.name}`, label: 'View Details', variant: 'outline', className: 'w-full' })}
+      <div class="mt-8 opacity-100 transition-all duration-300">
+        ${PremiumButton({ 
+          id: `join-${pod.podId}`, 
+          label: 'View Details', 
+          variant: 'outline', 
+          className: 'w-full',
+          extraAttrs: `data-pod-id="${pod.podId}" data-clickable="true"` 
+        })}
       </div>
     </div>
   `;

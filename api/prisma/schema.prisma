@@ -114,6 +114,7 @@ model Pod {
   updatedAt      DateTime @updatedAt
 
   disputes Dispute[]
+  messages ChatMessage[]
 
   @@index([status])
   @@index([creatorWallet])

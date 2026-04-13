@@ -15,7 +15,7 @@ rosca = "2LD3NvMtTp8ccsqFTJvFcWRaqBLhAaFwB5nKwTezY9Yc"
 url = "https://api.apr.dev"
 
 [provider]
-cluster = "https://devnet.helius-rpc.com/?api-key="
+cluster = "https://devnet.helius-rpc.com/?api-key=c175541f-35b2-4370-bc73-5968dc82b3b3"
 wallet = "~/.config/solana/id.json"
 
 [scripts]
