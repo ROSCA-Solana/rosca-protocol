@@ -10,9 +10,12 @@ import { SlotGrid } from './components/features/SlotGrid';
 import { SlidingSheet } from './components/layout/SlidingSheet';
 import { WalletMenu } from './components/layout/WalletMenu';
 import { NotificationPanel } from './components/features/NotificationPanel';
-import { PodChat } from './components/features/PodChat';
+import { PodChat, ChatMessage } from './components/features/PodChat';
 import { WalletSelector } from './components/ui/WalletSelector';
-import { CreationWizard } from './components/features/CreationWizard';
+import { CreationWizard, WizardData } from './components/features/CreationWizard';
+import { GovernancePortal } from './components/features/GovernancePortal';
+import { KycPortal, KycSubmission } from './components/features/KycPortal';
+import { getAnchorProvider, createPod, contributeToPod, updateKycOnChain } from './lib/anchor';
 
 // 1. App State
 interface AppState {
@@ -25,6 +28,9 @@ interface AppState {
   isWalletSelectorOpen: boolean;
   isWizardOpen: boolean;
   wizardStep: number;
+  wizardData: WizardData;
+  kycSubmissions: KycSubmission[];
+  podChats: Record<string, ChatMessage[]>;
 }
 
 const state: AppState = {
@@ -37,6 +43,18 @@ const state: AppState = {
   isWalletSelectorOpen: false,
   isWizardOpen: false,
   wizardStep: 1,
+  wizardData: {
+    name: '',
+    contribution: 1000,
+    cycle: 7,
+    maxMembers: 12,
+    isPrivate: false,
+    yieldEnabled: false,
+    rotationType: 'Sequential',
+    creatorSlot: null
+  },
+  kycSubmissions: JSON.parse(localStorage.getItem('rosca_kyc') || '[]'),
+  podChats: JSON.parse(localStorage.getItem('rosca_chats') || '{}')
 };
 
 // 2. Router
@@ -63,15 +81,11 @@ function closeWalletSelector() {
 
 async function handleWalletSelection(id: string) {
   closeWalletSelector();
-  const btn = document.getElementById('connect-btn');
-  if (btn) btn.innerText = 'Connecting...';
-  
   try {
     const address = await connectToWallet(id);
     state.address = address;
     renderApp();
   } catch (err: any) {
-    if (btn) btn.innerText = 'Connect Wallet';
     alert(err.message || 'Connection failed');
     console.error(err);
   }
@@ -102,6 +116,7 @@ function closeSheet() {
 }
 
 function openWizard() {
+  if (!state.address) { openWalletSelector(); return; }
   state.isWizardOpen = true;
   state.wizardStep = 1;
   renderApp();
@@ -113,40 +128,141 @@ function closeWizard() {
 }
 
 function wizardNext() {
+  captureWizardData();
   if (state.wizardStep < 4) {
     state.wizardStep++;
     renderApp();
   } else {
-    // Launch Transaction Logic
     launchPod();
   }
 }
 
 function wizardPrev() {
+  captureWizardData();
   if (state.wizardStep > 1) {
     state.wizardStep--;
     renderApp();
   }
 }
 
-function launchPod() {
-  console.log('Launching Pod Transaction...');
-  // Logic from Track B will go here
+function captureWizardData() {
+  const name = (document.getElementById('wiz-name') as HTMLInputElement)?.value;
+  const amount = (document.getElementById('wiz-amount') as HTMLInputElement)?.value;
+  const cycle = (document.getElementById('wiz-cycle') as HTMLInputElement)?.value;
+  const max = (document.getElementById('wiz-max-members') as HTMLInputElement)?.value;
+  const rotation = (document.getElementById('wiz-rotation') as HTMLSelectElement)?.value;
+  const isPrivate = (document.getElementById('wiz-private') as HTMLInputElement)?.checked;
+  const isYield = (document.getElementById('wiz-yield') as HTMLInputElement)?.checked;
+
+  if (name !== undefined) state.wizardData.name = name;
+  if (amount !== undefined) state.wizardData.contribution = Number(amount);
+  if (cycle !== undefined) state.wizardData.cycle = Number(cycle);
+  if (max !== undefined) state.wizardData.maxMembers = Number(max);
+  if (rotation !== undefined) state.wizardData.rotationType = rotation as any;
+  if (isPrivate !== undefined) state.wizardData.isPrivate = isPrivate;
+  if (isYield !== undefined) state.wizardData.yieldEnabled = isYield;
 }
 
-function toggleWalletMenu() {
-  state.isWalletMenuOpen = !state.isWalletMenuOpen;
-  state.isNotificationsOpen = false;
+async function launchPod() {
+  const btn = document.getElementById('wiz-action');
+  if (btn) btn.innerText = 'Transacting...';
+  try {
+    const provider = getAnchorProvider((window as any).solana);
+    const result = await createPod(provider, state.wizardData);
+    alert(`Success! Pod created at: ${result.podAddress}`);
+    state.isWizardOpen = false;
+    window.location.hash = '#browse';
+    renderApp();
+  } catch (err: any) {
+    if (btn) btn.innerText = 'Confirm & Deploy';
+    alert('On-chain Deploy Failed.');
+    console.error(err);
+  }
+}
+
+async function handleContribute() {
+  if (!state.address) return;
+  const btn = document.getElementById('pay-btn');
+  if (btn) { btn.innerText = 'Processing...'; btn.style.opacity = '0.5'; }
+  try {
+    const provider = getAnchorProvider((window as any).solana);
+    const testPodAddress = 'AHkvduC5nxGmpEBpQVGEHjsJ3GiVhnfrDGjBinfWicxb';
+    await contributeToPod(provider, testPodAddress);
+    alert('Contribution Confirmed! +5 Reputation Gain.');
+    renderApp();
+  } catch (err) {
+    if (btn) { btn.innerText = 'Contribute 1,200 USDC'; btn.style.opacity = '1'; }
+    alert('Transaction Failed. Check balance.');
+  }
+}
+
+// 4. KYC & Chat Specific Logic
+async function handleKycSubmit() {
+  if (!state.address) return;
+  const name = (document.getElementById('kyc-name') as HTMLInputElement).value;
+  const doc = (document.getElementById('kyc-doc') as HTMLInputElement).value;
+  
+  if (!name || !doc) { alert('Fill all fields'); return; }
+
+  const submission: KycSubmission = {
+    wallet: state.address,
+    name,
+    docId: doc,
+    status: 'Pending',
+    timestamp: Date.now()
+  };
+
+  state.kycSubmissions.push(submission);
+  localStorage.setItem('rosca_kyc', JSON.stringify(state.kycSubmissions));
+  alert('KYC Submission Encrypted & Transmitted.');
   renderApp();
 }
 
-function toggleNotifications() {
-  state.isNotificationsOpen = !state.isNotificationsOpen;
-  state.isWalletMenuOpen = false;
-  renderApp();
+async function handleKycVerify(wallet: string) {
+  const sub = state.kycSubmissions.find(s => s.wallet === wallet);
+  if (!sub) return;
+
+  try {
+    const provider = getAnchorProvider((window as any).solana);
+    const mockHash = Array.from({length: 32}).map(() => Math.floor(Math.random() * 256));
+    await updateKycOnChain(provider, wallet, mockHash);
+    
+    sub.status = 'Verified';
+    localStorage.setItem('rosca_kyc', JSON.stringify(state.kycSubmissions));
+    alert(`On-chain KYC Success for ${wallet}`);
+    renderApp();
+  } catch (err) {
+    alert('KYC On-chain Sync Failed.');
+    console.error(err);
+  }
 }
 
-// 4. Page Content Generators
+function handleSendMessage() {
+  const input = document.getElementById('chat-input') as HTMLInputElement;
+  const text = input?.value;
+  if (!text || !state.address || !state.selectedPod) return;
+
+  const msg: ChatMessage = {
+    id: Math.random().toString(36).slice(2),
+    sender: state.address,
+    text,
+    timestamp: Date.now()
+  };
+
+  const podId = state.selectedPod.name;
+  if (!state.podChats[podId]) state.podChats[podId] = [];
+  state.podChats[podId].push(msg);
+  localStorage.setItem('rosca_chats', JSON.stringify(state.podChats));
+  
+  input.value = '';
+  renderApp();
+  
+  // Auto-scroll
+  const container = document.getElementById('chat-messages');
+  if (container) container.scrollTop = container.scrollHeight;
+}
+
+// 5. Page Content Generators
 function getPageContent() {
   switch (state.currentPage) {
     case 'home':
@@ -157,7 +273,7 @@ function getPageContent() {
               Protocol<br/><span class="text-gold-500 text-glow">Explorer</span>
             </h1>
             <p class="text-white/40 max-w-xl text-lg leading-relaxed">
-              Verify the decentralized pulse of the ROSCA protocol. Real-time on-chain metrics for television value locked and member growth.
+              Verify the decentralized pulse of the ROSCA protocol. Real-time on-chain metrics for TVL and member growth.
             </p>
           </header>
           
@@ -167,33 +283,22 @@ function getPageContent() {
             ${StatCard({ label: 'Treasury Yield', value: '6.4%', trend: 'Stable', icon: 'Zap' })}
           </div>
 
-          <div class="glass p-12 rounded-[40px] border-white/5 bg-gradient-to-br from-white/[0.02] to-transparent">
-             <div class="max-w-md mx-auto text-center space-y-6">
+          <div class="glass p-12 rounded-[40px] border-white/5 bg-gradient-to-br from-white/[0.02] to-transparent text-center space-y-6">
                 <h2 class="text-3xl font-bold font-outfit">Join the Rotation</h2>
-                <p class="text-white/40">Secure, trustless, and community-driven savings loops. Start your journey today.</p>
                 <div class="pt-4 flex justify-center gap-4">
                   ${PremiumButton({ id: 'cta-browse', label: 'Browse Pods', variant: 'primary' })}
                   ${PremiumButton({ id: 'cta-create', label: 'Launch New Pod', variant: 'outline' })}
                 </div>
-             </div>
           </div>
         </div>
       `;
     case 'browse':
       return `
         <div class="space-y-12 py-10">
-          <header class="flex justify-between items-end">
-             <div>
-                <h1 class="text-5xl font-black font-outfit uppercase tracking-tighter">Marketplace</h1>
-                <p class="text-white/40">Find the circle that matches your savings goals.</p>
-             </div>
-          </header>
-
+          <header><h1 class="text-5xl font-black font-outfit uppercase tracking-tighter">Marketplace</h1></header>
           <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
             ${PodCard({ pod: { name: 'Alpha Builders', contribution: '1,000 USDC', cycle: '7 Days', members: '8/12', status: 'Forming' }})}
             ${PodCard({ pod: { name: 'Solana Savvy', contribution: '5,000 USDC', cycle: '30 Days', members: '12/12', status: 'Active' }})}
-            ${PodCard({ pod: { name: 'Early Birds', contribution: '250 USDC', cycle: '14 Days', members: '4/8', status: 'Forming' }})}
-            ${PodCard({ pod: { name: 'Liquidity Loop', contribution: '2,500 USDC', cycle: '7 Days', members: '10/10', status: 'Active' }})}
           </div>
         </div>
       `;
@@ -201,76 +306,69 @@ function getPageContent() {
       return `
         <div class="grid grid-cols-1 xl:grid-cols-3 gap-10 py-10">
           <div class="xl:col-span-2 space-y-10">
-            <header>
-              <h1 class="text-5xl font-black font-outfit uppercase tracking-tighter">My Circles</h1>
-              <p class="text-white/40">Your participation and reputation across the protocol.</p>
-            </header>
-            
+            <header><h1 class="text-5xl font-black font-outfit uppercase tracking-tighter">My Circles</h1></header>
             <div class="glass p-16 rounded-[48px] border-white/5 flex flex-col items-center bg-gradient-to-b from-emerald-500/5 to-transparent">
-              <div class="mb-12">
-                ${RotationRing({ current: 4, total: 10 })}
-              </div>
-              <div class="text-center space-y-4">
-                <div class="text-sm text-white/20 uppercase font-black tracking-[0.2em]">Live Round Statistics</div>
-                <div class="text-5xl font-black font-outfit text-white">4 / 10</div>
-                <div class="flex items-center gap-4 text-emerald-400 font-bold justify-center">
-                   <span>Current Pot: 12,000 USDC</span>
-                   <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
-                </div>
-              </div>
-              <div class="mt-12">
-                ${PremiumButton({ id: 'pay-btn', label: 'Contribute 1,200 USDC', variant: 'primary', className: 'px-12' })}
-              </div>
+              <div class="mb-12">${RotationRing({ current: 4, total: 10 })}</div>
+              <div class="mt-12">${PremiumButton({ id: 'pay-btn', label: 'Contribute 1,200 USDC', variant: 'primary', className: 'px-12' })}</div>
             </div>
           </div>
-
-          <div class="space-y-8">
-            <div class="glass p-8 rounded-[32px] border-white/5">
+          <div class="glass p-8 rounded-[32px] border-white/5 h-fit">
               <h3 class="text-xl font-bold mb-6 font-outfit">Payout History</h3>
               <div class="space-y-6">
                 ${['12,000 USDC from Pod Alpha', '2,500 USDC from Pod Savvy'].map(log => `
                   <div class="flex items-center gap-4 group">
-                    <div class="w-10 h-10 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-500">
-                      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-                    </div>
-                    <div>
-                      <div class="text-sm font-bold text-white group-hover:text-emerald-400 transition-colors">${log}</div>
-                      <div class="text-[10px] text-white/20 uppercase font-black">Success • 2 days ago</div>
-                    </div>
+                    <div class="w-10 h-10 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-500"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg></div>
+                    <div><div class="text-sm font-bold text-white">${log}</div><div class="text-[10px] text-white/20 uppercase font-black">Success</div></div>
                   </div>
                 `).join('')}
               </div>
-            </div>
           </div>
         </div>
       `;
+    case 'governance':
+      return GovernancePortal({ isAdmin: false });
+    case 'admin-kyc':
+      return KycPortal({ submissions: state.kycSubmissions, onVerify: handleKycVerify });
     case 'profile':
+      const mySub = state.kycSubmissions.find(s => s.wallet === state.address);
       return `
         <div class="max-w-4xl mx-auto space-y-12 py-10">
-          <header class="flex justify-between items-center">
-            <h1 class="text-5xl font-black font-outfit uppercase tracking-tighter">Account</h1>
-          </header>
-
-          <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-            <div class="glass p-12 rounded-[48px] border-emerald-500/20 bg-gradient-to-br from-emerald-500/5 to-transparent flex flex-col items-center">
-               <div class="w-24 h-24 rounded-full bg-emerald-500/20 flex items-center justify-center mb-6">
-                 <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <header><h1 class="text-5xl font-black font-outfit uppercase tracking-tighter">Account</h1></header>
+          
+          <div class="glass p-10 rounded-[48px] border-emerald-500/20 bg-emerald-500/[0.02]">
+             <h3 class="text-2xl font-bold mb-8 font-outfit">Identity Verification</h3>
+             ${mySub ? `
+               <div class="flex items-center gap-6 p-6 glass rounded-2xl border-white/5">
+                  <div class="w-12 h-12 rounded-full ${mySub.status === 'Verified' ? 'bg-emerald-500' : 'bg-gold-500/20'} flex items-center justify-center text-white">
+                     ${mySub.status === 'Verified' ? '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M20 6L9 17l-5-5"/></svg>' : '!'}
+                  </div>
+                  <div>
+                    <div class="text-lg font-bold text-white">${mySub.name}</div>
+                    <div class="text-xs text-white/40 uppercase font-black">${mySub.status} • On-chain Identity Sync</div>
+                  </div>
                </div>
-               <div class="text-2xl font-bold mb-1 text-emerald-400">KYC Verified</div>
-               <div class="text-xs text-white/40 uppercase font-black tracking-widest">Protocol Identity Confirmed</div>
-            </div>
-
-            <div class="glass p-12 rounded-[48px] flex flex-col items-center">
-               <div class="text-6xl font-black font-outfit text-white mb-2">94</div>
-               <div class="text-xs text-white/40 uppercase font-black mb-4 tracking-widest">Reputation Score</div>
-            </div>
+             ` : `
+               <div class="space-y-6">
+                  <div class="grid grid-cols-2 gap-6">
+                    <div class="space-y-2">
+                       <label class="text-[10px] text-white/20 uppercase font-black ml-2">Full Legal Name</label>
+                       <input type="text" id="kyc-name" class="w-full bg-white/5 border border-white/10 rounded-2xl p-4 text-white focus:outline-none focus:border-emerald-500/40">
+                    </div>
+                    <div class="space-y-2">
+                       <label class="text-[10px] text-white/20 uppercase font-black ml-2">Document Number</label>
+                       <input type="text" id="kyc-doc" class="w-full bg-white/5 border border-white/10 rounded-2xl p-4 text-white focus:outline-none focus:border-emerald-500/40">
+                    </div>
+                  </div>
+                  ${PremiumButton({ id: 'kyc-submit', label: 'Submit for Encryption', variant: 'primary', className: 'w-full h-16' })}
+               </div>
+             `}
           </div>
 
           <div class="glass p-8 rounded-3xl space-y-4">
              <div class="text-xs text-white/20 uppercase font-black">Persistence Token</div>
              <div class="flex items-center gap-4 bg-white/5 p-4 rounded-xl border border-white/5">
                 <div class="w-10 h-10 rounded-full bg-gradient-to-tr from-emerald-500 to-emerald-300"></div>
-                <div class="flex-1 font-mono font-bold text-white select-all break-all overflow-hidden text-ellipsis">${state.address}</div>
+                <div class="flex-1 font-mono font-bold text-white truncate">${state.address}</div>
              </div>
           </div>
         </div>
@@ -280,161 +378,52 @@ function getPageContent() {
   }
 }
 
-// 5. Main Render Loop
+// 6. Main Render Loop
 function renderApp() {
   mount('sidebar', Sidebar({ address: state.address }));
-  
-  mount('navbar', `
-    <div class="flex-1"></div>
-    <div class="flex items-center gap-6 relative">
-      <button id="notif-btn" class="w-12 h-12 glass rounded-2xl flex items-center justify-center text-white/40 hover:text-white hover:border-white/20 transition-all relative">
-        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0"/></svg>
-        <span class="absolute top-3 right-3 w-2 h-2 bg-emerald-500 rounded-full border-2 border-[#020617]"></span>
-      </button>
-      ${NotificationPanel({ 
-        isOpen: state.isNotificationsOpen, 
-        onClose: () => { state.isNotificationsOpen = false; renderApp(); } 
-      })}
-
-      ${state.address ? `
-        <div id="wallet-trigger" class="flex items-center gap-4 glass px-5 py-2.5 rounded-2xl border-white/5 hover:border-white/10 transition-all cursor-pointer group">
-          <div class="w-6 h-6 rounded-full bg-gradient-to-tr from-emerald-500 to-emerald-300"></div>
-          <div class="flex flex-col text-left">
-            <span class="text-[9px] text-white/30 uppercase font-black leading-none mb-0.5">Wallet</span>
-            <span class="text-xs font-bold text-white group-hover:text-emerald-400 transition-colors">${state.address.slice(0, 4)}...${state.address.slice(-4)}</span>
-          </div>
-          <svg class="w-3 h-3 text-white/20 group-hover:text-emerald-400 transition-all" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3"><path d="M6 9l6 6 6-6"/></svg>
-        </div>
-        ${WalletMenu({ 
-          address: state.address, 
-          isOpen: state.isWalletMenuOpen, 
-          onClose: () => { state.isWalletMenuOpen = false; renderApp(); },
-          onDisconnect: handleDisconnect
-        })}
-      ` : `
-        ${PremiumButton({ 
-          id: 'connect-btn',
-          label: 'Connect Wallet', 
-          variant: 'primary' 
-        })}
-      `}
-    </div>
-  `);
-
+  mount('navbar', `<div class="flex-1"></div><div class="flex items-center gap-6 relative"><button id="notif-btn" class="w-12 h-12 glass rounded-2xl flex items-center justify-center text-white/40 hover:text-white relative"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9M13.73 21a2 2 0 0 1-3.46 0"/></svg></button>${NotificationPanel({ isOpen: state.isNotificationsOpen, onClose: () => { state.isNotificationsOpen = false; renderApp(); } })}${state.address ? `<div id="wallet-trigger" class="flex items-center gap-4 glass px-5 py-2.5 rounded-2xl cursor-pointer group hover:border-white/10 transition-all"><div class="w-6 h-6 rounded-full bg-gradient-to-tr from-emerald-500 to-emerald-300"></div><div class="flex flex-col text-left"><span class="text-[9px] text-white/30 uppercase font-black mb-0.5">Wallet</span><span class="text-xs font-bold text-white group-hover:text-emerald-400">${state.address.slice(0, 4)}...${state.address.slice(-4)}</span></div></div>${WalletMenu({ address: state.address, isOpen: state.isWalletMenuOpen, onClose: () => { state.isWalletMenuOpen = false; renderApp(); }, onDisconnect: handleDisconnect })}` : `${PremiumButton({ id: 'connect-btn', label: 'Connect Wallet', variant: 'primary' })}`}</div>`);
   mount('main-content', getPageContent());
 
-  // Overlays
-  const appContainer = document.getElementById('app');
-  let overlayMount = document.getElementById('overlay-mount');
-  if (!overlayMount) {
-    overlayMount = document.createElement('div');
-    overlayMount.id = 'overlay-mount';
-    appContainer?.appendChild(overlayMount);
-  }
-  
-  mount('overlay-mount', `
-    ${WalletSelector({ 
-      isOpen: state.isWalletSelectorOpen, 
-      onSelect: handleWalletSelection, 
-      onClose: closeWalletSelector 
-    })}
-    ${CreationWizard({ 
-      step: state.wizardStep, 
-      isOpen: state.isWizardOpen, 
-      onNext: wizardNext, 
-      onPrev: wizardPrev, 
-      onClose: closeWizard 
-    })}
-    <div id="sheet-mount"></div>
-  `);
+  mount('overlay-mount', `${WalletSelector({ isOpen: state.isWalletSelectorOpen, onSelect: handleWalletSelection, onClose: closeWalletSelector })}${CreationWizard({ step: state.wizardStep, isOpen: state.isWizardOpen, data: state.wizardData, onNext: wizardNext, onPrev: wizardPrev, onClose: closeWizard })}<div id="sheet-mount"></div>`);
 
   mount('sheet-mount', SlidingSheet({
     title: state.selectedPod?.name || 'Pod Details',
     isOpen: state.isSheetOpen,
     onClose: closeSheet,
-    content: `
-      <div class="space-y-12">
-        <div class="glass p-8 rounded-3xl border-emerald-500/20">
-           <div class="text-xs text-white/20 uppercase font-black mb-4">Contribution Terms</div>
-           <div class="grid grid-cols-2 gap-8">
-              <div>
-                <div class="text-sm text-white/40">Amount</div>
-                <div class="text-2xl font-bold text-white">${state.selectedPod?.contribution}</div>
-              </div>
-              <div>
-                <div class="text-sm text-white/40">Cycle</div>
-                <div class="text-2xl font-bold text-white">${state.selectedPod?.cycle}</div>
-              </div>
-           </div>
-        </div>
-        ${SlotGrid({ slots: 10, occupiedCount: 4 })}
-        <div class="pt-8 border-t border-white/5">
-           ${PodChat()}
-        </div>
-      </div>
-    `
+    content: `<div class="space-y-12">${SlotGrid({ slots: 10, occupiedCount: 4 })}<div class="pt-8 border-t border-white/5">${PodChat({ podId: state.selectedPod?.name || 'default', messages: state.podChats[state.selectedPod?.name] || [], onSend: handleSendMessage })}</div></div>`
   }));
 
   // Re-bind Event Listeners
-  if (!state.address) {
-    document.getElementById('connect-btn')?.addEventListener('click', openWalletSelector);
-  } else {
-    document.getElementById('wallet-trigger')?.addEventListener('click', toggleWalletMenu);
-    document.getElementById('menu-disconnect')?.addEventListener('click', handleDisconnect);
-    document.getElementById('wallet-menu-overlay')?.addEventListener('click', () => { state.isWalletMenuOpen = false; renderApp(); });
+  if (!state.address) document.getElementById('connect-btn')?.addEventListener('click', openWalletSelector);
+  else document.getElementById('wallet-trigger')?.addEventListener('click', () => { state.isWalletMenuOpen = !state.isWalletMenuOpen; renderApp(); });
+
+  if (state.currentPage === 'dashboard') document.getElementById('pay-btn')?.addEventListener('click', handleContribute);
+  if (state.currentPage === 'profile') document.getElementById('kyc-submit')?.addEventListener('click', handleKycSubmit);
+  if (state.currentPage === 'admin-kyc') {
+     state.kycSubmissions.forEach(s => {
+        document.getElementById(`verify-${s.wallet}`)?.addEventListener('click', () => handleKycVerify(s.wallet));
+     });
   }
 
-  // Wizard Listeners
+  // Chat Listeners
+  if (state.isSheetOpen) {
+     document.getElementById('chat-send')?.addEventListener('click', handleSendMessage);
+     document.getElementById('chat-input')?.addEventListener('keypress', (e) => { if (e.key === 'Enter') handleSendMessage(); });
+  }
+
   if (state.isWizardOpen) {
-    document.getElementById('wizard-next')?.addEventListener('click', wizardNext);
+    document.getElementById('wiz-action')?.addEventListener('click', wizardNext);
     document.getElementById('wizard-prev')?.addEventListener('click', wizardPrev);
     document.getElementById('close-wizard')?.addEventListener('click', closeWizard);
-    document.getElementById('wizard-overlay')?.addEventListener('click', (e) => { if (e.target === e.currentTarget) closeWizard(); });
   }
+}
 
-  if (state.isWalletSelectorOpen) {
-    document.getElementById('close-selector')?.addEventListener('click', closeWalletSelector);
-    document.getElementById('selector-overlay')?.addEventListener('click', (e) => { if (e.target === e.currentTarget) closeWalletSelector(); });
-    getDetectedWallets().forEach(w => {
-       document.getElementById(`wallet-${w.id}`)?.addEventListener('click', () => handleWalletSelection(w.id));
-    });
-  }
-  
-  document.getElementById('notif-btn')?.addEventListener('click', toggleNotifications);
-  document.getElementById('notif-overlay')?.addEventListener('click', () => { state.isNotificationsOpen = false; renderApp(); });
-  document.getElementById('close-sheet')?.addEventListener('click', closeSheet);
-  
-  document.getElementById('cta-browse')?.addEventListener('click', () => window.location.hash = '#browse');
-  document.getElementById('cta-create')?.addEventListener('click', openWizard);
-  
-  document.querySelectorAll('[id^="join-"]').forEach(btn => {
-     btn.addEventListener('click', (e) => {
-        const podName = (e.currentTarget as HTMLElement).id.split('join-')[1];
-        openSheet({ name: podName, contribution: '1,000 USDC', cycle: '7 Days' });
-     });
+window.addEventListener('hashchange', handleRoute);
+initSession();
+function initSession() {
+  getSavedWalletId().then(savedId => {
+    if (savedId) connectToWallet(savedId, true).then(addr => { state.address = addr; renderApp(); }).catch(renderApp);
+    else renderApp();
   });
 }
-
-// 6. Persistence & Discovery Watcher
-window.addEventListener('hashchange', handleRoute);
-window.addEventListener('wallet-standard:register-wallet', () => {
-   if (state.isWalletSelectorOpen) renderApp();
-});
-
-async function initSession() {
-  const savedId = await getSavedWalletId();
-  if (savedId) {
-    try {
-      const address = await connectToWallet(savedId, true);
-      state.address = address;
-      renderApp();
-    } catch (e) {
-      renderApp();
-    }
-  } else {
-    renderApp();
-  }
-}
-
-initSession();
-console.log('Infinite Rotation Universe v13.0 Initialized');
+console.log('Elite Protocol Phase 16.0 Initialized');

@@ -1,0 +1,1384 @@
+{
+  "address": "2LD3NvMtTp8ccsqFTJvFcWRaqBLhAaFwB5nKwTezY9Yc",
+  "metadata": {
+    "name": "rosca",
+    "version": "0.1.0",
+    "spec": "0.1.0",
+    "description": "Created with Anchor"
+  },
+  "instructions": [
+    {
+      "name": "claim_refund",
+      "docs": [
+        "Claim security deposit refund after pod completion."
+      ],
+      "discriminator": [
+        15,
+        16,
+        30,
+        161,
+        255,
+        228,
+        97,
+        60
+      ],
+      "accounts": [
+        {
+          "name": "member",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "pod_account",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pod_account.pod_id",
+                "account": "PodAccount"
+              }
+            ]
+          }
+        },
+        {
+          "name": "member_account",
+          "docs": [
+            "The claiming member's MemberAccount — for updating pods_completed."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  101,
+                  109,
+                  98,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "member"
+              }
+            ]
+          }
+        },
+        {
+          "name": "member_usdc_account",
+          "docs": [
+            "The member's USDC token account to receive the refund."
+          ],
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "docs": [
+            "The pod's USDC vault."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pod_account"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "close_pod",
+      "docs": [
+        "Close a completed pod. Returns all rent to the creator."
+      ],
+      "discriminator": [
+        91,
+        127,
+        166,
+        130,
+        71,
+        85,
+        92,
+        188
+      ],
+      "accounts": [
+        {
+          "name": "creator",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "pod_account"
+          ]
+        },
+        {
+          "name": "pod_account",
+          "docs": [
+            "The pod account — closed after this instruction via `close = creator`."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pod_account.pod_id",
+                "account": "PodAccount"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault",
+          "docs": [
+            "The pod's USDC vault — closed here via CPI."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pod_account"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "contribute",
+      "docs": [
+        "Contribute USDC to the pod for the current round."
+      ],
+      "discriminator": [
+        82,
+        33,
+        68,
+        131,
+        32,
+        0,
+        205,
+        95
+      ],
+      "accounts": [
+        {
+          "name": "member",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "pod_account",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pod_account.pod_id",
+                "account": "PodAccount"
+              }
+            ]
+          }
+        },
+        {
+          "name": "member_account",
+          "docs": [
+            "The contributor's MemberAccount — for reputation tracking."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  101,
+                  109,
+                  98,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "member"
+              }
+            ]
+          }
+        },
+        {
+          "name": "member_usdc_account",
+          "docs": [
+            "The member's USDC token account (source of contribution)."
+          ],
+          "writable": true
+        },
+        {
+          "name": "vault",
+          "docs": [
+            "The pod's USDC vault (destination for contribution)."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pod_account"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "create_pod",
+      "docs": [
+        "Create a new ROSCA pod. Creator is auto-added as member #1."
+      ],
+      "discriminator": [
+        252,
+        245,
+        55,
+        16,
+        104,
+        114,
+        113,
+        1
+      ],
+      "accounts": [
+        {
+          "name": "creator",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "pod_account",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  100
+                ]
+              },
+              {
+                "kind": "arg",
+                "path": "pod_id"
+              }
+            ]
+          }
+        },
+        {
+          "name": "member_account",
+          "docs": [
+            "Creator's MemberAccount — must exist and be KYC verified."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  101,
+                  109,
+                  98,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "creator"
+              }
+            ]
+          }
+        },
+        {
+          "name": "protocol_treasury",
+          "writable": true
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "pod_id",
+          "type": "pubkey"
+        },
+        {
+          "name": "contribution_amount",
+          "type": "u64"
+        },
+        {
+          "name": "cycle_duration_days",
+          "type": "u32"
+        },
+        {
+          "name": "max_members",
+          "type": "u8"
+        },
+        {
+          "name": "is_private",
+          "type": "bool"
+        },
+        {
+          "name": "yield_enabled",
+          "type": "bool"
+        },
+        {
+          "name": "rotation_type",
+          "type": {
+            "defined": {
+              "name": "RotationType"
+            }
+          }
+        },
+        {
+          "name": "creator_slot",
+          "type": {
+            "option": "u8"
+          }
+        }
+      ]
+    },
+    {
+      "name": "join_pod",
+      "docs": [
+        "Join an existing pod. For private pods, the creator must co-sign."
+      ],
+      "discriminator": [
+        214,
+        67,
+        34,
+        53,
+        160,
+        220,
+        255,
+        151
+      ],
+      "accounts": [
+        {
+          "name": "member",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "pod_account",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pod_account.pod_id",
+                "account": "PodAccount"
+              }
+            ]
+          }
+        },
+        {
+          "name": "member_account",
+          "docs": [
+            "The joining member's MemberAccount — must be KYC verified."
+          ],
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  101,
+                  109,
+                  98,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "member"
+              }
+            ]
+          }
+        },
+        {
+          "name": "protocol_treasury",
+          "writable": true
+        },
+        {
+          "name": "creator_approval",
+          "docs": [
+            "The creator must co-sign for private pods. Pass None for public pods."
+          ],
+          "signer": true,
+          "optional": true
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": [
+        {
+          "name": "preferred_slot",
+          "type": {
+            "option": "u8"
+          }
+        }
+      ]
+    },
+    {
+      "name": "register_member",
+      "docs": [
+        "Register a new member on the protocol (one-time per wallet)."
+      ],
+      "discriminator": [
+        44,
+        19,
+        160,
+        59,
+        17,
+        122,
+        38,
+        16
+      ],
+      "accounts": [
+        {
+          "name": "user",
+          "writable": true,
+          "signer": true
+        },
+        {
+          "name": "member_account",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  101,
+                  109,
+                  98,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "user"
+              }
+            ]
+          }
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "slash_member",
+      "docs": [
+        "Slash a member who missed a contribution after the deadline."
+      ],
+      "discriminator": [
+        141,
+        55,
+        175,
+        207,
+        197,
+        58,
+        106,
+        186
+      ],
+      "accounts": [
+        {
+          "name": "caller",
+          "docs": [
+            "Anyone can call this (typically the crank service)."
+          ],
+          "signer": true
+        },
+        {
+          "name": "pod_account",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pod_account.pod_id",
+                "account": "PodAccount"
+              }
+            ]
+          }
+        },
+        {
+          "name": "member_account",
+          "docs": [
+            "The MemberAccount of the member being slashed."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  101,
+                  109,
+                  98,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "member_account.wallet",
+                "account": "MemberAccount"
+              }
+            ]
+          }
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "start_pod",
+      "docs": [
+        "Start the pod (Forming \u2192 Active). Only the creator can call this."
+      ],
+      "discriminator": [
+        252,
+        122,
+        238,
+        23,
+        7,
+        96,
+        98,
+        88
+      ],
+      "accounts": [
+        {
+          "name": "creator",
+          "writable": true,
+          "signer": true,
+          "relations": [
+            "pod_account"
+          ]
+        },
+        {
+          "name": "pod_account",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pod_account.pod_id",
+                "account": "PodAccount"
+              }
+            ]
+          }
+        },
+        {
+          "name": "usdc_mint",
+          "docs": [
+            "The USDC (or other SPL token) mint for contributions."
+          ]
+        },
+        {
+          "name": "vault",
+          "docs": [
+            "The pod's USDC vault \u2014 created here as a PDA token account.",
+            "Authority is the pod_account PDA so only the program can move funds."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pod_account"
+              }
+            ]
+          }
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        },
+        {
+          "name": "system_program",
+          "address": "11111111111111111111111111111111"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "trigger_rotation",
+      "docs": [
+        "Trigger the rotation at the end of a cycle. Anyone can call."
+      ],
+      "discriminator": [
+        138,
+        221,
+        118,
+        46,
+        38,
+        93,
+        32,
+        155
+      ],
+      "accounts": [
+        {
+          "name": "caller",
+          "docs": [
+            "Anyone can call this (typically the crank service)."
+          ],
+          "signer": true
+        },
+        {
+          "name": "pod_account",
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  112,
+                  111,
+                  111,
+                  100
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pod_account.pod_id",
+                "account": "PodAccount"
+              }
+            ]
+          }
+        },
+        {
+          "name": "vault",
+          "docs": [
+            "The pod's USDC vault."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  118,
+                  97,
+                  117,
+                  108,
+                  116
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "pod_account"
+              }
+            ]
+          }
+        },
+        {
+          "name": "winner_usdc_account",
+          "docs": [
+            "The winner's USDC token account for receiving the payout.",
+            "For Round 0 (no payout), pass any valid token account \u2014 it won't be used."
+          ],
+          "writable": true
+        },
+        {
+          "name": "token_program",
+          "address": "TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA"
+        }
+      ],
+      "args": []
+    },
+    {
+      "name": "update_kyc",
+      "docs": [
+        "Update KYC verification status (backend authority only)."
+      ],
+      "discriminator": [
+        61,
+        184,
+        181,
+        178,
+        233,
+        174,
+        248,
+        182
+      ],
+      "accounts": [
+        {
+          "name": "backend_authority",
+          "docs": [
+            "The backend authority signer."
+          ],
+          "signer": true
+        },
+        {
+          "name": "member_account",
+          "docs": [
+            "The MemberAccount to update KYC status for."
+          ],
+          "writable": true,
+          "pda": {
+            "seeds": [
+              {
+                "kind": "const",
+                "value": [
+                  109,
+                  101,
+                  109,
+                  98,
+                  101,
+                  114
+                ]
+              },
+              {
+                "kind": "account",
+                "path": "member_account.wallet",
+                "account": "MemberAccount"
+              }
+            ]
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "identity_hash",
+          "type": {
+            "array": [
+              "u8",
+              32
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "accounts": [
+    {
+      "name": "MemberAccount",
+      "discriminator": [
+        173,
+        25,
+        100,
+        97,
+        192,
+        177,
+        84,
+        139
+      ]
+    },
+    {
+      "name": "PodAccount",
+      "discriminator": [
+        37,
+        39,
+        16,
+        186,
+        31,
+        180,
+        233,
+        215
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": 6000,
+      "name": "NotKycVerified",
+      "msg": "Member must complete KYC verification before joining a pod."
+    },
+    {
+      "code": 6001,
+      "name": "AlreadyMember",
+      "msg": "This wallet is already a member of the pod."
+    },
+    {
+      "code": 6002,
+      "name": "NotAMember",
+      "msg": "This wallet is not a member of the pod."
+    },
+    {
+      "code": 6003,
+      "name": "MemberEjected",
+      "msg": "This member has been ejected from the pod."
+    },
+    {
+      "code": 6004,
+      "name": "PodFull",
+      "msg": "This pod is full and cannot accept new members."
+    },
+    {
+      "code": 6005,
+      "name": "PodNotActive",
+      "msg": "This pod is not currently active."
+    },
+    {
+      "code": 6006,
+      "name": "PodNotForming",
+      "msg": "This pod is no longer accepting new members."
+    },
+    {
+      "code": 6007,
+      "name": "PodNotCompleted",
+      "msg": "This pod has not completed yet."
+    },
+    {
+      "code": 6008,
+      "name": "InsufficientMembers",
+      "msg": "The pod needs more members before it can start."
+    },
+    {
+      "code": 6009,
+      "name": "InvalidContributionAmount",
+      "msg": "Contribution amount does not match the pod's required amount."
+    },
+    {
+      "code": 6010,
+      "name": "AlreadyContributed",
+      "msg": "You have already contributed for this round."
+    },
+    {
+      "code": 6011,
+      "name": "MissedContribution",
+      "msg": "Member has missed a contribution and is being penalized."
+    },
+    {
+      "code": 6012,
+      "name": "CycleNotEnded",
+      "msg": "The current contribution cycle has not ended yet."
+    },
+    {
+      "code": 6013,
+      "name": "SlotAlreadyTaken",
+      "msg": "This rotation slot is already taken by another member."
+    },
+    {
+      "code": 6014,
+      "name": "InvalidSlotNumber",
+      "msg": "Invalid slot number. Must be between 1 and max_members."
+    },
+    {
+      "code": 6015,
+      "name": "RotationOrderIncomplete",
+      "msg": "All rotation slots must be filled before the pod can start."
+    },
+    {
+      "code": 6016,
+      "name": "WrongRotationType",
+      "msg": "This operation is not supported for the pod's rotation type."
+    },
+    {
+      "code": 6017,
+      "name": "UnauthorizedSigner",
+      "msg": "Unauthorized signer for this instruction."
+    },
+    {
+      "code": 6018,
+      "name": "NotPodCreator",
+      "msg": "Only the pod creator can perform this action."
+    },
+    {
+      "code": 6019,
+      "name": "WrongMint",
+      "msg": "The provided token mint does not match the expected USDC mint."
+    },
+    {
+      "code": 6020,
+      "name": "InsufficientProtocolFee",
+      "msg": "Insufficient protocol fee payment."
+    },
+    {
+      "code": 6021,
+      "name": "SecurityDepositIncomplete",
+      "msg": "The security deposit round must be completed before payouts begin."
+    },
+    {
+      "code": 6022,
+      "name": "YieldNotEnabled",
+      "msg": "Yield is not enabled for this pod."
+    },
+    {
+      "code": 6023,
+      "name": "AlreadyClaimed",
+      "msg": "You have already claimed your refund."
+    },
+    {
+      "code": 6024,
+      "name": "ClaimsNotComplete",
+      "msg": "All members must claim their refund before closing the pod."
+    },
+    {
+      "code": 6025,
+      "name": "InvalidCycleDuration",
+      "msg": "Cycle duration must be between 7 and 365 days."
+    },
+    {
+      "code": 6026,
+      "name": "ArithmeticOverflow",
+      "msg": "Arithmetic overflow."
+    }
+  ],
+  "types": [
+    {
+      "name": "MemberAccount",
+      "docs": [
+        "The on-chain account that stores profile and reputation data for a ROSCA member.",
+        "",
+        "Each member has one MemberAccount created as a PDA seeded by their wallet address.",
+        "This account tracks KYC status, reputation scoring, and participation history",
+        "across ALL pods the member participates in."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "bump",
+            "docs": [
+              "PDA bump seed, stored for convenience."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "wallet",
+            "docs": [
+              "The member's wallet public key."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "kyc_verified",
+            "docs": [
+              "Whether this member has passed KYC verification."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "reputation_score",
+            "docs": [
+              "Reputation score (0\u2013100). Starts at 50 (neutral).",
+              "+5 for each on-time contribution, -30 for each miss."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "contribution_count",
+            "docs": [
+              "Total number of successful contributions made across all pods."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "missed_count",
+            "docs": [
+              "Number of missed contributions across all pods.",
+              "If >= 2 in a single pod, the member is ejected from that pod."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "pods_completed",
+            "docs": [
+              "Number of pods this member has fully completed."
+            ],
+            "type": "u16"
+          },
+          {
+            "name": "identity_hash",
+            "docs": [
+              "SHA-256 hash of the member's identity document (from KYC provider).",
+              "Used for Sybil resistance without storing PII on-chain."
+            ],
+            "type": {
+              "array": [
+                "u8",
+                32
+              ]
+            }
+          },
+          {
+            "name": "created_at",
+            "docs": [
+              "Unix timestamp of when this member account was created."
+            ],
+            "type": "i64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PodAccount",
+      "docs": [
+        "The on-chain account that stores all state for a single ROSCA pod.",
+        "",
+        "## Security Model: Buffer Round",
+        "The first round (Round 0) is a \"security deposit\" \u2014 everyone contributes but",
+        "nobody receives a payout. From Round 1 onward, each payout releases the",
+        "*previous* round's pot to the current rotation winner. The vault always holds",
+        "at least one round's worth of contributions as collateral.",
+        "",
+        "## Rotation Order",
+        "`members` tracks WHO is in the pod (join order).",
+        "`rotation_order` tracks the PAYOUT order (who receives the pot, and when)."
+      ],
+      "type": {
+        "kind": "struct",
+        "fields": [
+          {
+            "name": "bump",
+            "docs": [
+              "PDA bump seed, stored for CPI signing."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "pod_id",
+            "docs": [
+              "Unique identifier for this pod (used as PDA seed)."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "creator",
+            "docs": [
+              "The wallet that created this pod."
+            ],
+            "type": "pubkey"
+          },
+          {
+            "name": "is_private",
+            "docs": [
+              "Whether only the creator can add members (true = invite-only)."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "yield_enabled",
+            "docs": [
+              "Whether idle funds earn yield via DeFi (e.g., Kamino Finance).",
+              "Set at pod creation, immutable afterwards."
+            ],
+            "type": "bool"
+          },
+          {
+            "name": "rotation_type",
+            "docs": [
+              "How the payout rotation order is determined.",
+              "Set at pod creation, immutable afterwards."
+            ],
+            "type": {
+              "defined": {
+                "name": "RotationType"
+              }
+            }
+          },
+          {
+            "name": "members",
+            "docs": [
+              "List of member public keys in join order (max 50)."
+            ],
+            "type": {
+              "vec": "pubkey"
+            }
+          },
+          {
+            "name": "rotation_order",
+            "docs": [
+              "Payout order \u2014 `rotation_order[0]` receives the pot in Round 1, etc.",
+              "For Sequential: grows as members join.",
+              "For MemberChoice/CreatorAssigned: pre-filled with Pubkey::default(),",
+              "members claim specific slots."
+            ],
+            "type": {
+              "vec": "pubkey"
+            }
+          },
+          {
+            "name": "contribution_amount",
+            "docs": [
+              "The fixed USDC amount each member must contribute per cycle (smallest unit)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "cycle_duration_days",
+            "docs": [
+              "Duration of each contribution cycle in days."
+            ],
+            "type": "u32"
+          },
+          {
+            "name": "current_round",
+            "docs": [
+              "Current round number (0 = security deposit round, 1+ = payout rounds)."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "rotation_index",
+            "docs": [
+              "Index into `rotation_order` for the next payout recipient.",
+              "Incremented after each payout round."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "cycle_end_timestamp",
+            "docs": [
+              "Unix timestamp when the current cycle ends. Zero while Forming."
+            ],
+            "type": "i64"
+          },
+          {
+            "name": "total_deposited",
+            "docs": [
+              "Total USDC deposited in the current round (resets each round)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "security_deposit_pool",
+            "docs": [
+              "Records the Round 0 deposit total (informational, for frontend display)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "yield_earned",
+            "docs": [
+              "Accumulated yield earned on the buffer (Phase 2 \u2014 Kamino integration)."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "treasury_balance",
+            "docs": [
+              "Accumulated yield held in the pod treasury."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "status",
+            "docs": [
+              "Current lifecycle status of the pod."
+            ],
+            "type": {
+              "defined": {
+                "name": "PodStatus"
+              }
+            }
+          },
+          {
+            "name": "max_members",
+            "docs": [
+              "Maximum number of members this pod allows."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "contributions_this_round",
+            "docs": [
+              "Number of members who have contributed in the current round."
+            ],
+            "type": "u8"
+          },
+          {
+            "name": "contributions_bitmap",
+            "docs": [
+              "Bitmask tracking which members contributed this round.",
+              "Bit i = 1 if `members[i]` has contributed. Resets each round."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "claims_bitmap",
+            "docs": [
+              "Bitmask tracking which members have claimed their security deposit refund.",
+              "Bit i = 1 if `members[i]` has claimed. Used after pod completion."
+            ],
+            "type": "u64"
+          },
+          {
+            "name": "ejected_bitmap",
+            "docs": [
+              "Bitmask tracking ejected members.",
+              "Bit i = 1 if `members[i]` has been ejected (missed_count >= 2)."
+            ],
+            "type": "u64"
+          }
+        ]
+      }
+    },
+    {
+      "name": "PodStatus",
+      "docs": [
+        "Represents the lifecycle status of a ROSCA pod."
+      ],
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Forming"
+          },
+          {
+            "name": "Active"
+          },
+          {
+            "name": "Paused"
+          },
+          {
+            "name": "Completed"
+          },
+          {
+            "name": "Disputed"
+          }
+        ]
+      }
+    },
+    {
+      "name": "RotationType",
+      "docs": [
+        "Determines how the payout rotation order is decided."
+      ],
+      "type": {
+        "kind": "enum",
+        "variants": [
+          {
+            "name": "Sequential"
+          },
+          {
+            "name": "MemberChoice"
+          },
+          {
+            "name": "CreatorAssigned"
+          }
+        ]
+      }
+    }
+  ]
+}
