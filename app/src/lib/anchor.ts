@@ -1,5 +1,7 @@
-import { Connection, PublicKey, SystemProgram, clusterApiUrl } from '@solana/web3.js';
+import { Connection, PublicKey, SystemProgram, clusterApiUrl, Transaction, ComputeBudgetProgram } from '@solana/web3.js';
 import { Program, AnchorProvider, BN } from '@coral-xyz/anchor';
+import { transact } from '@solana-mobile/mobile-wallet-adapter-protocol';
+import { isMobile } from './wallet';
 import idl from './rosca.json';
 
 const RPC_URL = clusterApiUrl('devnet');
@@ -24,9 +26,33 @@ function getATAAddress(wallet: PublicKey, mint: PublicKey): PublicKey {
 
 export function getAnchorProvider(walletAdapter: any) {
   const connection = new Connection(RPC_URL, 'confirmed');
+  
+  // Custom wallet for MWA
+  let wallet = walletAdapter;
+  if (isMobile()) {
+    wallet = {
+      publicKey: walletAdapter.publicKey ? new PublicKey(walletAdapter.publicKey) : null,
+      signTransaction: async (tx: Transaction) => {
+        return await transact(async (mobileWallet: any) => {
+          const authToken = localStorage.getItem('rosca_mwa_auth_token');
+          await mobileWallet.reauthorize({ auth_token: authToken, identity: { name: 'Rosca' } });
+          const [signedTx] = await mobileWallet.signTransactions({ transactions: [tx] });
+          return signedTx;
+        });
+      },
+      signAllTransactions: async (txs: Transaction[]) => {
+        return await transact(async (mobileWallet: any) => {
+          const authToken = localStorage.getItem('rosca_mwa_auth_token');
+          await mobileWallet.reauthorize({ auth_token: authToken, identity: { name: 'Rosca' } });
+          return await mobileWallet.signTransactions({ transactions: txs });
+        });
+      }
+    };
+  }
+
   const provider = new AnchorProvider(
     connection,
-    walletAdapter,
+    wallet,
     { preflightCommitment: 'confirmed' }
   );
   return provider;
@@ -70,6 +96,9 @@ export async function createPod(provider: AnchorProvider, data: any) {
         protocolTreasury: PROTOCOL_TREASURY,
         systemProgram: SystemProgram.programId,
       })
+      .preInstructions([
+        ComputeBudgetProgram.setComputeUnitLimit({ units: 400000 })
+      ])
       .rpc();
 
     return { signature: tx, podAddress: podAccount.toString() };
@@ -106,6 +135,9 @@ export async function contributeToPod(provider: AnchorProvider, podAddress: stri
         vault,
         tokenProgram: TOKEN_PROGRAM_ID,
       })
+      .preInstructions([
+        ComputeBudgetProgram.setComputeUnitLimit({ units: 400000 })
+      ])
       .rpc();
     return tx;
   } catch (err) {
@@ -146,6 +178,9 @@ export async function triggerPodRotation(provider: AnchorProvider, podAddress: s
         winnerUsdcAccount,
         tokenProgram: TOKEN_PROGRAM_ID,
       })
+      .preInstructions([
+        ComputeBudgetProgram.setComputeUnitLimit({ units: 400000 })
+      ])
       .rpc();
 
     return tx;

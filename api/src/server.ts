@@ -21,7 +21,11 @@ import { requestId } from "./middleware/request-id";
 import { errorHandler } from "./middleware/error-handler";
 import { NotificationService } from "./services/notifications";
 import { registerRoutes } from "./routes";
+import { QueueService } from "./services/queue";
+import { setupWebhookWorker } from "./workers/webhookWorker";
+import { setupCrankWorker } from "./workers/crankWorker";
 import { success } from "./types/api";
+import { version } from "../package.json";
 
 async function main() {
   const app = Fastify({
@@ -81,7 +85,7 @@ async function main() {
     return success({
       status: "ok",
       timestamp: new Date().toISOString(),
-      version: "0.2.0",
+      version: version,
       program: config.solana.programId,
     });
   });
@@ -90,14 +94,25 @@ async function main() {
   // Socket.io + Routes
   // -----------------------------------------------------------------------
 
-  // Initialize Socket.io on the underlying HTTP server (available before listen)
+  // Initialize Socket.io on the underlying HTTP server
   const notificationService = new NotificationService(
     app.server,
     config.server.corsOrigin,
   );
 
+  // Initialize Queue Service + Workers
+  const queueService = new QueueService();
+  const redisConn = queueService.getConnection();
+
+  // Start background workers
+  setupWebhookWorker(redisConn, notificationService);
+  setupCrankWorker(redisConn);
+
+  // Schedule repeatable jobs (e.g., Crank every 10m)
+  await queueService.setupRepeatableJobs();
+
   // Register routes BEFORE ready/listen (Fastify requirement)
-  await registerRoutes(app, notificationService);
+  await registerRoutes(app, notificationService, queueService);
 
   // -----------------------------------------------------------------------
   // Start Server
@@ -110,7 +125,7 @@ async function main() {
     }
     console.log(`
 ╔═══════════════════════════════════════════════════════╗
-║          ROSCA Protocol — Backend API v0.2            ║
+║          ROSCA Protocol — Backend API v${version.padEnd(7)} ║
 ╠═══════════════════════════════════════════════════════╣
 ║  Server:     ${address.padEnd(39)}║
 ║  Program:    ${config.solana.programId.substring(0, 39).padEnd(39)}║
@@ -125,6 +140,7 @@ async function main() {
   for (const signal of ["SIGINT", "SIGTERM"]) {
     process.on(signal, async () => {
       console.log(`\n[Server] Received ${signal}, shutting down...`);
+      await queueService.close();
       await app.close();
       process.exit(0);
     });

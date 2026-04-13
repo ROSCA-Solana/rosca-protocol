@@ -28,6 +28,7 @@ const envSchema = z.object({
   // Server
   PORT: z.string().optional().default("3001"),
   CORS_ORIGIN: z.string().optional().default("http://localhost:3000"),
+  REDIS_URL: z.string().optional().default("redis://localhost:6379"),
 });
 
 const parsed = envSchema.safeParse(process.env);
@@ -62,5 +63,8 @@ export const config = {
   server: {
     port: parseInt(parsed.data.PORT, 10),
     corsOrigin: parsed.data.CORS_ORIGIN,
+  },
+  redis: {
+    url: parsed.data.REDIS_URL,
   },
 };

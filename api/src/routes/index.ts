@@ -20,6 +20,8 @@ import { adminPodRoutes } from "./v1/admin/pods";
 import { adminDisputeRoutes } from "./v1/admin/disputes";
 import { adminAnalyticsRoutes } from "./v1/admin/analytics";
 import { adminSystemRoutes } from "./v1/admin/system";
+import { queueMonitoringRoutes } from "./admin/queues";
+import { QueueService } from "../services/queue";
 
 /**
  * Register all routes under /api/v1/ prefix.
@@ -27,6 +29,7 @@ import { adminSystemRoutes } from "./v1/admin/system";
 export async function registerRoutes(
   app: FastifyInstance,
   notificationService: NotificationService,
+  queueService: QueueService,
 ): Promise<void> {
   // --- Public + Member Routes ---
   await app.register(
@@ -38,7 +41,7 @@ export async function registerRoutes(
       await v1.register(notificationRoutes);
       await v1.register(disputeRoutes);
       await v1.register(
-        async (instance) => webhookRoutes(instance, notificationService),
+        async (instance) => webhookRoutes(instance, notificationService, queueService),
       );
 
       // --- Admin Routes ---
@@ -47,6 +50,9 @@ export async function registerRoutes(
       await v1.register(adminDisputeRoutes);
       await v1.register(adminAnalyticsRoutes);
       await v1.register(adminSystemRoutes);
+      
+      // --- Infrastructure / Queue Monitoring ---
+      await queueMonitoringRoutes(v1 as any, queueService);
     },
     { prefix: "/api/v1" },
   );

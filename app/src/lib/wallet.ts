@@ -8,6 +8,7 @@ const APP_IDENTITY = {
 };
 
 const STORAGE_KEY = 'rosca_preferred_wallet';
+const MWA_AUTH_TOKEN_KEY = 'rosca_mwa_auth_token';
 
 export const ADMIN_WALLETS = [
   '8Dhqcd2a1GW4CKHwGLsqARqyXAozD3Y4riinDSEqrfCN',
@@ -96,9 +97,35 @@ export function getDetectedWallets(): DetectedWallet[] {
 export async function connectToWallet(id: string, isAuto = false): Promise<string> {
   if (isMobile()) {
     return await transact(async (wallet: any) => {
-      const { accounts } = await wallet.authorize({ cluster: 'devnet', identity: APP_IDENTITY });
+      const authToken = localStorage.getItem(MWA_AUTH_TOKEN_KEY);
+      
+      // Try reauthorizing first if we have a token
+      if (authToken) {
+        try {
+          const { accounts, auth_token } = await wallet.reauthorize({ 
+            auth_token: authToken,
+            identity: APP_IDENTITY 
+          });
+          const addr = accounts?.[0]?.address;
+          if (addr) {
+            localStorage.setItem(MWA_AUTH_TOKEN_KEY, auth_token);
+            localStorage.setItem(STORAGE_KEY, 'mwa');
+            return addr;
+          }
+        } catch (e) {
+          console.warn('[MWA] Reauthorize failed, falling back to authorize');
+        }
+      }
+
+      // Fallback or Initial Authorization
+      const { accounts, auth_token } = await wallet.authorize({ 
+        cluster: 'devnet', 
+        identity: APP_IDENTITY 
+      });
       const addr = accounts?.[0]?.address;
       if (!addr) throw new Error('No accounts found');
+      
+      localStorage.setItem(MWA_AUTH_TOKEN_KEY, auth_token);
       localStorage.setItem(STORAGE_KEY, 'mwa');
       return addr;
     });

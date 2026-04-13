@@ -18,6 +18,23 @@ import { GovernancePortal } from './components/features/GovernancePortal';
 import { NotificationPanel } from './components/features/NotificationPanel';
 // import heroImage from './assets/hero.png';
 import { getAnchorProvider, fetchAllMembers, updateKycOnChain, triggerPodRotation, slashMemberOnChain } from './lib/anchor';
+import { NotificationClient } from './lib/notifications';
+
+// 0. UI Components for Mobile
+const MobileNav = ({ activePage }: { activePage: string }) => `
+  <div class="lg:hidden fixed bottom-0 left-0 w-full h-20 glass border-t border-white/10 z-[60] flex items-center justify-around px-2 backdrop-blur-3xl">
+    ${[
+      { id: 'home', icon: 'Home', label: 'Home' },
+      { id: 'browse', icon: 'Compass', label: 'Market' },
+      { id: 'dashboard', icon: 'Layout', label: 'Apps' },
+      { id: 'leaderboard', icon: 'Trophy', label: 'Ranks' }
+    ].map(item => `
+      <button id="nav-${item.id}" class="flex flex-col items-center gap-1.5 px-4 py-2 rounded-2xl transition-all ${activePage === item.id ? 'text-emerald-500 bg-emerald-500/10' : 'text-white/40'}">
+         <span class="text-[10px] font-black uppercase tracking-widest">${item.label}</span>
+      </button>
+    `).join('')}
+  </div>
+`;
 
 // 1. App State
 interface AppState {
@@ -34,6 +51,7 @@ interface AppState {
   leaderboardMembers: MemberRank[];
   kycSubmissions: KycSubmission[];
   isVideoMode: boolean;
+  notificationClient: NotificationClient | null;
 }
 
 const state: AppState = {
@@ -54,8 +72,34 @@ const state: AppState = {
     { wallet: '8Dhqc...rfCN', name: 'Techy Tro', docId: 'PASSPORT-7721', status: 'Pending', timestamp: Date.now() - 3600000 },
     { wallet: 'J7P3a...xWp1', name: 'Alice Solana', docId: 'ID-9921', status: 'Verified', timestamp: Date.now() - 86400000 },
   ],
-  isVideoMode: false 
+  isVideoMode: false,
+  notificationClient: null
 };
+
+// 1.5 Toast System
+function showToast(payload: any) {
+  const container = document.getElementById('toast-container') || (() => {
+    const c = document.createElement('div');
+    c.id = 'toast-container';
+    c.className = 'fixed top-24 right-6 z-[100] flex flex-col gap-4 pointer-events-none';
+    document.body.appendChild(c);
+    return c;
+  })();
+
+  const toast = document.createElement('div');
+  toast.className = 'glass p-6 rounded-2xl border-emerald-500/20 shadow-2xl animate-in slide-in-from-right-full duration-500 max-w-sm pointer-events-auto';
+  toast.innerHTML = `
+    <div class="flex flex-col gap-1">
+      <span class="text-[10px] text-emerald-500 font-black uppercase tracking-widest">${payload.title}</span>
+      <span class="text-sm text-white/80 font-medium">${payload.body}</span>
+    </div>
+  `;
+  container.prepend(toast);
+  setTimeout(() => {
+    toast.classList.add('animate-out', 'fade-out', 'slide-out-to-right-full');
+    setTimeout(() => toast.remove(), 500);
+  }, 5000);
+}
 
 // 2. Core Handlers
 const dispatchers = {
@@ -112,36 +156,36 @@ function getPageContent() {
                <p class="text-xl md:text-2xl text-white/60 max-w-3xl font-medium leading-tight">ROSCA Protocol</p>
             </div>
             
-            <h1 class="text-[clamp(3.5rem,8vw,8rem)] font-black leading-[0.9] uppercase tracking-tighter text-white animate-in fade-in slide-in-from-bottom-12 duration-1000">
+            <h1 class="text-[clamp(2.5rem,8vw,8rem)] font-black leading-[0.9] uppercase tracking-tighter text-white animate-in fade-in slide-in-from-bottom-12 duration-1000">
               Protocol<br/>
               <span class="text-emerald-500 text-glow">Engineering.</span>
             </h1>
             
-            <p class="text-xl md:text-2xl text-white/60 max-w-3xl font-medium leading-tight animate-in fade-in duration-1000 delay-300">
+            <p class="text-lg md:text-2xl text-white/60 max-w-3xl font-medium leading-tight animate-in fade-in duration-1000 delay-300">
               Deterministic rotating savings circles on Solana. <br/>
               <span class="text-emerald-400">Zero trusted intermediaries. Zero hidden fees.</span>
             </p>
 
-            <div class="flex flex-wrap items-center justify-center gap-8 pt-8 animate-in fade-in slide-in-from-bottom-4 duration-1000 delay-500">
-               ${PremiumButton({ id: 'home-browse', label: 'Launch Marketplace', variant: 'primary', className: 'h-20 px-16 text-xl shadow-[0_20px_60px_rgba(16,185,129,0.4)]' })}
-               ${PremiumButton({ id: 'home-create', label: 'Deploy New Pod', variant: 'outline', className: 'h-20 px-16 text-xl' })}
+            <div class="flex flex-col md:flex-row items-center justify-center gap-6 md:gap-8 pt-8 animate-in fade-in slide-in-from-bottom-4 duration-1000 delay-500 w-full px-6">
+               ${PremiumButton({ id: 'home-browse', label: 'Launch Marketplace', variant: 'primary', className: 'h-20 w-full md:w-auto px-16 text-xl shadow-[0_20px_60px_rgba(16,185,129,0.4)]' })}
+               ${PremiumButton({ id: 'home-create', label: 'Deploy New Pod', variant: 'outline', className: 'h-20 w-full md:w-auto px-16 text-xl' })}
             </div>
           </header>
 
           <!-- 2. Protocol Pulse (Live Stats) -->
           <section class="w-full max-w-7xl mx-auto animate-in fade-in slide-in-from-bottom-20 duration-1000 delay-700">
              <div class="glass-emerald p-1 px-1 rounded-[40px] overflow-hidden">
-                <div class="bg-[#020617]/40 p-12 rounded-[38px] grid grid-cols-1 md:grid-cols-4 gap-12">
+                <div class="bg-[#020617]/40 p-8 md:p-12 rounded-[38px] grid grid-cols-2 md:grid-cols-4 gap-8 md:gap-12">
                    ${[
-                     { label: 'Total Volume', value: '$25.4M', sub: '+12% weekly' },
-                     { label: 'Active Pods', value: '1,242', sub: 'Verified on-chain' },
-                     { label: 'Members', value: '8.4k+', sub: 'Globally synced' },
-                     { label: 'Avg Yield', value: '4.2%', sub: 'USDC Rewards' }
+                     { label: 'Volume', value: '$25M', sub: '+12% weekly' },
+                     { label: 'Pods', value: '1.2k', sub: 'Verified' },
+                     { label: 'Members', value: '8k+', sub: 'Globally synced' },
+                     { label: 'Yield', value: '4.2%', sub: 'USDC Rewards' }
                    ].map(s => `
-                      <div class="space-y-2">
-                         <div class="text-[10px] text-white/30 uppercase font-black tracking-widest">${s.label}</div>
-                         <div class="text-5xl font-black text-white font-outfit">${s.value}</div>
-                         <div class="text-[10px] text-emerald-400 font-bold uppercase">${s.sub}</div>
+                      <div class="space-y-1">
+                         <div class="text-[8px] md:text-[10px] text-white/30 uppercase font-black tracking-widest">${s.label}</div>
+                         <div class="text-2xl md:text-5xl font-black text-white font-outfit">${s.value}</div>
+                         <div class="text-[8px] md:text-[10px] text-emerald-400 font-bold uppercase">${s.sub}</div>
                       </div>
                    `).join('')}
                 </div>
@@ -149,13 +193,13 @@ function getPageContent() {
           </section>
 
           <!-- 3. The Lifecycle Algorithm -->
-          <section class="max-w-7xl mx-auto space-y-20">
+          <section class="max-w-7xl mx-auto space-y-12 md:space-y-20 px-4 md:px-0">
              <div class="text-center space-y-4">
-                <h2 class="text-5xl font-black uppercase tracking-tighter">The ROSCA Algorithm</h2>
-                <p class="text-white/40 max-w-xl mx-auto italic">Deterministic state machine transitions ensure 100% solvency.</p>
+                <h2 class="text-3xl md:text-5xl font-black uppercase tracking-tighter">The ROSCA Algorithm</h2>
+                <p class="text-white/40 max-w-xl mx-auto italic text-xs md:text-base">Deterministic state machine transitions ensure 100% solvency.</p>
              </div>
 
-             <div class="grid grid-cols-1 md:grid-cols-4 gap-8">
+             <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 md:gap-8">
                 ${[
                   { title: 'Formation', desc: 'Members join and lock security deposits via smart contract pda.', icon: 'CircleDot' },
                   { title: 'Validation', desc: 'Proof-of-Identity synced with Authority Portal for Sybil protection.', icon: 'ShieldCheck' },
@@ -289,7 +333,27 @@ function initUIEngine() {
         if (id === 'wallet-trigger') { state.isWalletMenuOpen = !state.isWalletMenuOpen; renderApp(); return; }
         if (id.startsWith('wallet-')) {
             const walletId = id.replace('wallet-', '');
-            connectToWallet(walletId).then(a => { state.address = a; state.isWalletSelectorOpen = false; renderApp(); });
+            connectToWallet(walletId).then(a => { 
+                state.address = a; 
+                state.isWalletSelectorOpen = false; 
+                
+                // Initialize Notifications
+                if (!state.notificationClient) {
+                  state.notificationClient = new NotificationClient(
+                    'http://localhost:3001', 
+                    'dummy-token-jwt', 
+                    (p) => showToast(p)
+                  );
+                }
+                
+                renderApp(); 
+            });
+            return;
+        }
+
+        if (id.startsWith('nav-')) {
+            const page = id.replace('nav-', '');
+            window.location.hash = `#${page}`;
             return;
         }
 
@@ -355,6 +419,7 @@ function renderApp() {
   mount('sidebar', Sidebar({ address: state.address }));
   mount('navbar', `<div class="flex-1"></div><div class="flex items-center gap-6 relative">${state.address ? `<div id="wallet-trigger" class="flex items-center gap-4 glass px-5 py-2.5 rounded-2xl cursor-pointer hover:border-white/10 transition-all"><div class="w-2 h-2 rounded-full bg-emerald-500"></div><span class="text-xs font-bold text-white">${state.address.slice(0, 4)}...${state.address.slice(-4)}</span></div>` : `${PremiumButton({ id: 'connect-btn-main', label: 'Connect Wallet', variant: 'primary' })}`}<div id="notif-panel-mount"></div></div>`);
   mount('main-content', getPageContent());
+  mount('mobile-nav', MobileNav({ activePage: state.currentPage }));
   mount('overlay-mount', `
     ${WalletSelector({ isOpen: state.isWalletSelectorOpen, onSelect: () => {}, onClose: () => {} })}
     ${CreationWizard({ step: state.wizardStep, isOpen: state.isWizardOpen, data: state.wizardData, onNext: () => {}, onPrev: () => {}, onClose: () => {} })}

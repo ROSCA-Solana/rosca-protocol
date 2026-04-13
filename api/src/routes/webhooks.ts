@@ -7,12 +7,14 @@ import { createHmac } from "crypto";
 import { PrismaClient } from "@prisma/client";
 import { config } from "../config";
 import { NotificationService } from "../services/notifications";
+import { QueueService } from "../services/queue";
 
 const prisma = new PrismaClient();
 
 export async function webhookRoutes(
   app: FastifyInstance,
   notificationService: NotificationService,
+  queueService: QueueService,
 ): Promise<void> {
   /**
    * POST /webhooks/helius
@@ -36,17 +38,16 @@ export async function webhookRoutes(
       }
     }
 
-    const events = Array.isArray(request.body) ? request.body : [request.body];
+    const events = request.body;
 
-    for (const event of events as any[]) {
-      try {
-        await processHeliusEvent(event, notificationService, app);
-      } catch (err: any) {
-        app.log.error(err, "Failed to process Helius event");
-      }
+    try {
+      // Offload to background worker
+      await queueService.addWebhookJob(events);
+      return reply.status(202).send({ queued: true });
+    } catch (err: any) {
+      app.log.error(err, "Failed to queue Helius event");
+      return reply.status(500).send({ error: "Failed to queue event" });
     }
-
-    return reply.send({ received: true, processed: events.length });
   });
 }
 
